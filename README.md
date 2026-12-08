@@ -14,7 +14,7 @@ Personal plugins for [Noctalia Shell](https://noctalia.dev), targeting plugin AP
 Add the published Git source and enable the plugin you want:
 
 ```sh
-noctalia msg plugins source add noctalia-plugins git https://github.com/Vantesh/noctalia-plugins.git
+noctalia msg plugins source add noctalia-plugins git https://github.com/Vantesh/noctalia-plugins
 noctalia msg plugins enable vantesh/topgrade-updater
 ```
 
