@@ -47,7 +47,7 @@ render = function()
                     ui.glyph({ name = "keyboard", size = 21, color = "primary" }),
                 }),
                 ui.column({ gap = 5, align = "start" }, {
-                    ui.label({ text = "AULA F75", fontSize = 15, fontWeight = "semibold", baseline = "inkCentered", maxLines = 1 }),
+                    ui.label({ text = noctalia.tr("title"), fontSize = 15, fontWeight = "semibold", baseline = "inkCentered", maxLines = 1 }),
                     ui.row({ key = "connection-status", gap = 4, align = "center" }, {
                         ui.label({ text = s.phase == "ready" and (s.connection and s.connection.label or s.message)
                             or refreshing and "Refreshing…" or s.phase == "disconnected" and "Disconnected" or "Unavailable",

@@ -3,6 +3,15 @@
 Pacman/AUR package counts or NixOS Tack input-pin counts, update lists, and
 on-demand Topgrade updates in a terminal. Never upgrades automatically.
 
+## Plugin
+
+| Entry | ID |
+| --- | --- |
+| Plugin | `vantesh/topgrade-updater` |
+| Widget | `topgrade-updater` |
+| Panel | `panel` |
+| Service | `service` |
+
 ## Requirements
 
 - Noctalia plugin API 56 (v5.6.0 or newer); `topgrade`, `env`, `flock` (util-linux), `sh`, `mktemp`,

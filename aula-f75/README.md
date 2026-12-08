@@ -1,9 +1,28 @@
 # AULA F75
 
 Compact wired lighting controls for [aulaf75ctl](https://github.com/Vantesh/aulaf75ctl).
-Requires Noctalia plugin API 56 (v5.6.0 or newer), coreutils, `udevadm` (systemd/udev),
-and the current schema-1 backend with `configuration.active_effect` on Noctalia's PATH. Close F75 Studio
-and other keyboard controllers before refreshing. Run as your ordinary user.
+Review changes and read the keyboard's verified state from Noctalia.
+
+![AULA F75 listing artwork](thumbnail.webp)
+
+## Plugin
+
+| Entry | ID |
+| --- | --- |
+| Plugin | `vantesh/aula-f75` |
+| Widget | `aula-f75` |
+| Panel | `panel` |
+| Launcher | `launcher` (`/aula`) |
+| Service | `service` |
+
+## Requirements
+
+Noctalia plugin API 56 (v5.6.0 or newer), `coreutils`, `udevadm` (systemd/udev),
+and `aulaf75ctl` on Noctalia's PATH. The backend must report schema 1 with
+`configuration.active_effect`. Close F75 Studio and other keyboard controllers
+before refreshing. Run as your ordinary user.
+
+## Usage
 
 Register the checkout and enable the plugin:
 
@@ -12,8 +31,13 @@ noctalia msg plugins source add noctalia-plugins path /absolute/path/to/noctalia
 noctalia msg plugins enable vantesh/aula-f75
 ```
 
-Add the AULA F75 bar widget or use `/aula` in the launcher. Opening the panel or
-pressing Refresh requests wired status. The icon-only bar widget hides after a
+Add the AULA F75 bar widget, use `/aula` in the launcher, or open the panel directly:
+
+```sh
+noctalia msg panel-toggle vantesh/aula-f75:panel
+```
+
+Opening the panel or pressing Refresh requests wired status. The icon-only bar widget hides after a
 status check confirms disconnection and reappears after a verified connected read.
 The service watches udev events for the wired F75 control interface through
 `udevadm monitor` and performs one initial status read. Unplugging hides the icon;

@@ -9,6 +9,9 @@ local function ready()
         brightness = "9 / 9", speed = "Unavailable", palette = "Unavailable", stored = "Storm (18)" }
 end
 noctalia = {
+    tr = function(key)
+        return assert(({ title = "AULA F75", launcher_subtitle = "View wired keyboard lighting status" })[key], key)
+    end,
     getSetting = function(key) assert(key == "shell.show_close_buttons"); return showClose end,
     state = { get = function(key) if key == "aula_f75.operation" then return nil end; return state end,
         set = function(key, value) if key == "aula_f75.action" then actions[#actions + 1] = value; return end; assert(key == status.REQUEST); requests = requests + 1 end,
@@ -60,7 +63,10 @@ publish(status.problem("disconnected"));assert(not widget.visible, "confirmed di
 publish({phase="refreshing",message="Refreshing…"});assert(not widget.visible,"refresh does not flash a disconnected widget")
 publish(ready());assert(widget.visible and widget.text=="", "verified reconnection restores icon-only widget")
 
-launcher = { setResults = function(query, results) assert(query == "aula"); assert(results[1].id == "open") end }
+launcher = { setResults = function(query, results)
+    assert(query == "aula" and results[1].id == "open")
+    assert(results[1].title == "AULA F75" and results[1].subtitle == "View wired keyboard lighting status")
+end }
 dofile("aula-f75/launcher.luau")
 onQuery("aula"); onActivate("open"); assert(toggles == 2)
 -- Native controls: slider onDragEnd has no argument, select indices are zero-based.

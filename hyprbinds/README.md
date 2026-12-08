@@ -5,10 +5,19 @@ widget. Configuration is never executed or modified.
 
 ![Preview](thumbnail.webp)
 
+## Plugin
+
+| Entry | ID |
+| --- | --- |
+| Plugin | `vantesh/hyprbinds` |
+| Widget | `hyprbinds` |
+| Panel | `cheatsheet` |
+| Launcher | `launcher` (`/hyprbinds`) |
+
 ## Requirements
 
 Noctalia plugin API 56 (v5.6.0 or newer), a readable Hyprland Lua configuration,
-`fontconfig` (`fc-match`), and a Nerd Font such as Symbols Nerd Font Mono.
+`fontconfig` (`fc-match`), and `nerd-fonts` (for example, Symbols Nerd Font Mono).
 Classic `.conf` configurations are unsupported.
 
 ## Usage
