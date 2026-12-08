@@ -60,7 +60,7 @@ noctalia msg plugin vantesh/topgrade-updater:service all refresh
 | `auto_check_hours`   | `6`                                               | Check interval, 0–168 hours; `0` disables automatic checks |
 | `notify_on_updates`  | `true`                                            | Notify when automatic checks find updates                  |
 | `show_download_size` | `true`                                            | Estimated Pacman archive sizes, not remaining traffic      |
-| `glyph`              | Empty                                             | Automatic Pacman/gear icon; set a glyph to override        |
+| `glyph`              | Empty                                             | Automatic Pacman/gear icon; accepts a name or one Unicode symbol |
 | `hide_on_empty`      | `true`                                            | Per-widget hiding for missing/non-positive counts          |
 
 Automatic checks default to every 6 hours, with the first after about 10 seconds;

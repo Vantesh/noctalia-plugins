@@ -20,7 +20,7 @@
     "download_size": "Show estimated download size",
     "download_size_description": "Estimate pending Pacman repository package sizes from local sync metadata. Excludes AUR, includes cached packages, and may be stale. Missing metadata hides the estimate without affecting counts.",
     "glyph": "Widget glyph",
-    "glyph_description": "Leave empty for automatic selection: Pacman when Arch sources are detected, otherwise a gear. Set a glyph name to override.",
+    "glyph_description": "Leave empty for automatic selection: Pacman when Arch sources are detected, otherwise a gear. Override with a glyph name or a single Unicode symbol supported by the widget font.",
     "hide": "Hide when no updates are counted",
     "hide_description": "Enabled by default; hide when the displayed update total is missing or zero, even during checks, updates, or uncertain results. Positive incomplete counts stay visible with a warning. Disable to keep empty results visible; dismissal still hides the widget."
   }
