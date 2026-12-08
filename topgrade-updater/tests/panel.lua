@@ -14,7 +14,9 @@ local tree, watcher, closed, writes = nil, nil, 0, 0
 local request
 local showDownloadSize = true
 local topgradeAvailable = true
+local showClose
 noctalia = {
+    getSetting = function(key) assert(key == "shell.show_close_buttons"); return showClose end,
     commandExists = function(command)
         assert(command == "topgrade", "availability must check the actual Topgrade executable")
         return topgradeAvailable
@@ -55,6 +57,8 @@ local function find(predicate, node)
     end
 end
 local function text(value) return find(function(p) return p.text == value end) end
+watcher(state)
+assert(not tree, "state updates must not render a closed panel")
 onOpen()
 assert(not text("Topgrade") and not text("OK"), "installed Topgrade status belongs only in the tooltip")
 topgradeAvailable = false
@@ -83,12 +87,21 @@ local warning = find(function(p) return p.key == "unknown-summary" end)
 assert(warning, "unknown status must remain visible while details are collapsed")
 warning.onClick()
 assert(text(state.unknown[1]) and text(state.unknown[2]), "all unknown details must be inspectable")
-find(function(p) return p.tooltip == "Close" end).onClick()
+local close = find(function(p) return p.tooltip == "Close" end)
+assert(close.visible)
+close.onClick()
 assert(closed == 1 and writes == 0, "close X must close without dismissing results")
 text("Dismiss").onClick()
 assert(closed == 2 and writes == 1 and request.action == "dismiss" and request.nonce == 1,
     "Dismiss must route through the service request protocol and close the panel")
+onClose()
+local previous = tree
+watcher(state)
+assert(tree == previous, "updates while closed must not render")
+showClose = false
 onOpen()
+assert(not find(function(p) return p.tooltip == "Close" end).visible and text("Dismiss"),
+    "close honors the shell preference without removing Dismiss")
 find(function(p) return p.tooltip == "Check for updates" end).onClick()
 assert(request.action == "check", "refresh must request a check")
 assert(text("Update").enabled, "positive displayed counts must enable update when idle")

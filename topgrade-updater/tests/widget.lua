@@ -57,6 +57,11 @@ noctalia = {
 barWidget = {
     setGlyph = function(value) rendered.glyph = value end,
     setGlyphColor = function(value) rendered.color = value end,
+    setImage = function(value)
+        assert(value == "", "literal glyph must hide the Tabler glyph without loading an image")
+        rendered.glyph = nil
+    end,
+    setColor = function(value) rendered.textColor = value end,
     setText = function(value) rendered.text = value end,
     setVisible = function(value) rendered.visible = value end,
     setTooltip = function(value) rendered.tooltip = value end,
@@ -102,10 +107,19 @@ expect(tooltipValue("Updates") == "4" and tooltipValue("Pacman") == "3"
 expect(rendered.visible and rendered.text == "4" and rendered.glyph == "package",
     "updates must display their count with the configured glyph")
 
+settings.glyph = "󱄅"
+update()
+expect(rendered.glyph == nil and rendered.text == "󱄅 4" and rendered.textColor == "primary",
+    "a literal NixOS glyph must use the text font and retain the update count")
+publish({ phase = "checking", total = 4, unknown = {} })
+expect(rendered.text == "󱄅" and rendered.textColor == "on_surface_variant",
+    "checking with a literal glyph must retain the icon without the old count")
+
 settings.glyph, settings.hide_on_empty = "", nil
 state.hasArchSources = true
 update()
-expect(rendered.glyph == "pacman", "clearing the override uses Pacman for detected Arch sources")
+expect(rendered.glyph == "pacman" and rendered.textColor == "on_surface",
+    "clearing the override restores Pacman and the default text color")
 publish({ phase = "clean", total = 0, unknown = {}, hasArchSources = false })
 expect(rendered.glyph == "settings", "plans without Arch sources restore the gear")
 

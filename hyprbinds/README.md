@@ -5,15 +5,20 @@ widget. Configuration is never executed or modified.
 
 ![Preview](thumbnail.webp)
 
+## Plugin
+
+| Entry | ID |
+| --- | --- |
+| Plugin | `vantesh/hyprbinds` |
+| Widget | `hyprbinds` |
+| Panel | `cheatsheet` |
+| Launcher | `launcher` (`/hyprbinds`) |
+
 ## Requirements
 
-Noctalia plugin API 43 (v5.4.0), a readable Hyprland Lua configuration,
-`fontconfig` (`fc-match`), and a Nerd Font such as Symbols Nerd Font Mono.
+Noctalia plugin API 56 (v5.6.0 or newer), a readable Hyprland Lua configuration,
+`fontconfig` (`fc-match`), and `nerd-fonts` (for example, Symbols Nerd Font Mono).
 Classic `.conf` configurations are unsupported.
-
-API 43 uses `surface_container` and `outline_variant` for the existing fills
-and borders, preserving their colors and opacity. The spacious fixed-size
-cheatsheet and scrolling behavior are unchanged.
 
 ## Usage
 

@@ -7,12 +7,22 @@ local function render()
     local total = s.total or 0
     local uncertain = #(s.unknown or {}) > 0
     local glyph = noctalia.getConfig("glyph") or ""
-    barWidget.setGlyph(glyph ~= "" and glyph or (s.hasArchSources and "pacman" or "settings"))
     local checking = s.phase == "checking"
-    barWidget.setGlyphColor(checking and "on_surface_variant"
+    local color = checking and "on_surface_variant"
         or ((s.phase == "error" or s.updateBlocked or s.updateError or uncertain) and "error"
-        or (total > 0 and "primary" or "on_surface")))
-    barWidget.setText(checking and "" or ((total > 0 and tostring(total) or "") .. (uncertain and "?" or "")))
+        or (total > 0 and "primary" or "on_surface"))
+    local text = checking and "" or ((total > 0 and tostring(total) or "") .. (uncertain and "?" or ""))
+    if #glyph > 1 and utf8.len(glyph) == 1 then
+        -- Literal symbols need the widget's text font, not Noctalia's Tabler font.
+        barWidget.setImage("")
+        barWidget.setColor(color)
+        barWidget.setText(text == "" and glyph or (glyph .. " " .. text))
+    else
+        barWidget.setGlyph(glyph ~= "" and glyph or (s.hasArchSources and "pacman" or "settings"))
+        barWidget.setGlyphColor(color)
+        barWidget.setColor("on_surface")
+        barWidget.setText(text)
+    end
     barWidget.setVisible(not core.hidden(s, noctalia.getConfig("hide_on_empty")))
     local status = s.updateBlocked and ("Updates blocked: " .. s.updateBlocked)
         or s.updateError or s.error or (checking and (s.step or "Checking for updates…"))

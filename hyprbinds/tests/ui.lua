@@ -93,10 +93,12 @@ local text = '-- === Applications ===\nhl.bind("SUPER + CTRL + Left", opaque(), 
 local callbacks, ticks, tree, reads = {}, false, nil, 0
 local config = {config_path = "/fixture/main.lua", super_style = "windows", icon_style = "auto"}
 local state, outputWidth = {}, 800
+local showClose
 noctalia = {
     fuzzyScore = fuzzyScore,
     state = {get = function(key) return state[key] end, set = function(key, value) state[key] = value end},
     getConfig = function(key) return config[key] end,
+    getSetting = function(key) assert(key == "shell.show_close_buttons"); return showClose end,
     expandPath = function() return "/fixture" end,
     focusedOutputName = function() return "test" end,
     outputs = function() return {{name = "test", width = outputWidth, scale = 1}} end,
@@ -259,7 +261,9 @@ local function find(node, key)
 end
 check(find(tree, "search-2").props.value == "SHARED", "case-only query spelling survives reopen")
 check(#find(tree, "cards").children == 1, "narrow output has one column")
-onClose(); outputWidth = 1480; onOpen(); drain()
+check(find(tree, "close").props.visible, "close is shown by default")
+onClose(); outputWidth, showClose = 1480, false; onOpen(); drain()
+check(not find(tree, "close").props.visible, "close honors the shell preference on reopen")
 check(#find(tree, "cards").children == 3, "column-count change rebuilds cards even at identical column width")
 local orderedRows, orderedHeaders = 0, {}
 local function inspectOrder(node)

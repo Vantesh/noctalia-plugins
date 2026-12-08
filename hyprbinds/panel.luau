@@ -4,6 +4,7 @@ local icons = require("./lib/icons.luau")
 local view = require("./lib/view.luau")
 local fonts = require("./lib/fonts.luau")
 local opened, loading = false, false
+local showClose
 local bindings, diagnostics, nodes = {}, {}, {}
 local query, style, message = "", "text", ""
 local normalizedQuery = ""
@@ -18,7 +19,7 @@ local iconStyle, fontProfile, fontPending, fontStarted = "auto", {}, nil, false
 local cacheVersion = 1
 -- Noctalia recreates panel VMs when settings change. Retain only source results,
 -- not controls, so presentation preferences never trigger configuration reads.
-local cached = noctalia.state and noctalia.state.get("keycaps.source")
+local cached = noctalia.state.get("keycaps.source")
 if cached and cached.version == cacheVersion and cached.path == noctalia.getConfig("config_path") then
     bindings, diagnostics, collected = cached.bindings, cached.diagnostics, true
 end
@@ -48,7 +49,8 @@ local function render()
     })
     local settings = ui.button({glyph = "settings", variant = "outline", tooltip = "Plugin settings", onClick = "openPreferences"})
     local refreshButton = ui.button({glyph = "refresh", text = "Refresh", variant = "primary", enabled = not loading, onClick = "refresh"})
-    local close = ui.button({glyph = "x", variant = "outline", tooltip = "Close", onClick = "closeCheatsheet"})
+    local close = ui.button({key = "close", glyph = "close", variant = "ghost", controlSize = "sm", visible = showClose,
+        tooltip = "Close", onClick = function() panel.close() end})
     local toolbar
     if contentWidth >= 1000 then
         toolbar = ui.row({gap = 12, align = "center"}, {title, search, settings, refreshButton, close})
@@ -119,6 +121,7 @@ end
 
 function onOpen()
     opened = true
+    showClose = noctalia.getSetting("shell.show_close_buttons") ~= false
     inputKey = inputKey + 1
     local previousStyle, previousColumnWidth, previousColumns, previousIcons = style, columnWidth, columns, iconStyle
     style = noctalia.getConfig("super_style")
@@ -265,7 +268,6 @@ function searchChanged(value)
     normalizedQuery = normalized
     startBuild()
 end
-function closeCheatsheet() panel.close() end
 function openPreferences() noctalia.openSettings() end
 function onClose()
     opened = false

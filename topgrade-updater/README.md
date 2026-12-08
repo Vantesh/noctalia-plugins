@@ -3,9 +3,18 @@
 Pacman/AUR package counts or NixOS Tack input-pin counts, update lists, and
 on-demand Topgrade updates in a terminal. Never upgrades automatically.
 
+## Plugin
+
+| Entry | ID |
+| --- | --- |
+| Plugin | `vantesh/topgrade-updater` |
+| Widget | `topgrade-updater` |
+| Panel | `panel` |
+| Service | `service` |
+
 ## Requirements
 
-- Noctalia plugin API 43 (v5.4.0); `topgrade`, `env`, `flock` (util-linux), `sh`, `mktemp`,
+- Noctalia plugin API 56 (v5.6.0 or newer); `topgrade`, `env`, `flock` (util-linux), `sh`, `mktemp`,
   `stat`, and `id` on Noctalia's `PATH`.
 - A supported terminal and a private, user-owned, writable mode-0700
   `XDG_RUNTIME_DIR` that is not a symlink.
@@ -14,11 +23,8 @@ on-demand Topgrade updates in a terminal. Never upgrades automatically.
 - For NixOS counts: `nix` and a trusted Tack 2 checkout whose default dev shell
   provides `tack`. No Arch query tools are needed on NixOS.
 
-API 43 supports the current palette role names and retains content-sized panels:
-short states use less space, while expanded package lists scroll within the existing 540 px height limit.
-Settings changes use the native service callback to retain timers and active
-update tracking. Unsupported `warning` color tokens now explicitly use
-`on_surface`, preserving the native fallback color without runtime warnings.
+Short states use less space, while expanded package lists scroll within the
+540 px height limit. Changing settings preserves active update tracking.
 
 ## Usage
 
@@ -54,7 +60,7 @@ noctalia msg plugin vantesh/topgrade-updater:service all refresh
 | `auto_check_hours`   | `6`                                               | Check interval, 0–168 hours; `0` disables automatic checks |
 | `notify_on_updates`  | `true`                                            | Notify when automatic checks find updates                  |
 | `show_download_size` | `true`                                            | Estimated Pacman archive sizes, not remaining traffic      |
-| `glyph`              | Empty                                             | Automatic Pacman/gear icon; set a glyph to override        |
+| `glyph`              | Empty                                             | Automatic Pacman/gear icon; accepts a name or one Unicode symbol |
 | `hide_on_empty`      | `true`                                            | Per-widget hiding for missing/non-positive counts          |
 
 Automatic checks default to every 6 hours, with the first after about 10 seconds;
