@@ -18,11 +18,11 @@ local function render()
         or s.updateError or s.error or (checking and (s.step or "Checking for updates…"))
         or (s.phase == "running" and "Updating in terminal")
         or (uncertain and "Some update checks failed")
-        or (total > 0 and "Updates available" or "No pending packages")
+        or (total > 0 and "Updates available" or "No pending updates")
     local tooltip = {
         { key = "Topgrade", value = noctalia.commandExists("topgrade") and "OK" or "Not found" },
         { key = "Status", value = status },
-        { key = "Pacman + AUR updates", value = checking and "Checking…" or tostring(total) },
+        { key = "Updates", value = checking and "Checking…" or tostring(total) },
     }
     if not checking then
         for _, source in ipairs(s.counts or {}) do

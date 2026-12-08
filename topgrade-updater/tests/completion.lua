@@ -99,7 +99,7 @@ local function harness(options)
     end
     function h.refresh()
         local discovery = queries[#queries]
-        assert(table.concat(discovery, " "):find("--dry-run --no-self-update", 1, true),
+        assert(table.concat(discovery, " "):find("--dry-run --disable self_update --no-ask-retry", 1, true),
             "refresh must actually launch discovery, not just reset state")
         h.reply(result(plan))
         assert(table.concat(queries[#queries], " ") == "env LC_ALL=C NO_COLOR=1 checkupdates",
@@ -185,7 +185,7 @@ assert(#duplicate.queries == queryCount and #duplicate.detached == 1,
 
 do
     local h = harness({ settings = { terminal_cmd = " \t\n " } })
-    assert(h.launch() == completion.command(h.path, { "sh", "-c", "topgrade -k --no-self-update --notify-end never" }))
+    assert(h.launch() == completion.command(h.path, { "sh", "-c", "topgrade -k --disable self_update --notify-end never" }))
     assert(#h.detached == 0, "empty terminal prefix must preserve native detection")
 end
 
@@ -250,7 +250,7 @@ override.reads[override.path] = file:read("*a"); file:close()
 override.tick()
 assert(override.state().updateError:find("exit 7", 1, true), "override exit code must remain visible")
 assert(table.concat(override.queries[2], " ") ==
-    "env LC_ALL=C NO_COLOR=1 topgrade --config " .. config .. " --dry-run --no-self-update",
+    "env LC_ALL=C NO_COLOR=1 topgrade --config " .. config .. " --dry-run --disable self_update --no-ask-retry",
     "post-update discovery must not execute the override")
 os.remove(override.path); os.remove(overrideReceipt); os.remove(overrideOutput)
 

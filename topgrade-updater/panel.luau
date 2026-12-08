@@ -16,11 +16,11 @@ end
 
 local function headline(s)
     if s.phase == "error" then return s.error or s.updateError or "Check failed", "error" end
-    if s.phase == "checking" then return "Checking packages with Topgrade", "secondary" end
+    if s.phase == "checking" then return "Checking for updates", "secondary" end
     if s.phase == "running" then return "Updating in terminal…", "secondary" end
     if s.total > 0 then return "Count: " .. tostring(s.total), "primary" end
     if s.phase == "clean" and s.complete then
-        return #(s.counts or {}) == 0 and "No enabled Pacman/AUR sources" or "Pacman/AUR up to date", "on_surface"
+        return #(s.counts or {}) == 0 and "No configured update sources" or "Checked sources up to date", "on_surface"
     end
     if s.phase == "idle" then return "Check for updates", "on_surface_variant" end
     return "Update counts incomplete", "on_surface"
@@ -89,7 +89,7 @@ render = function()
                 end
                 if entry.n > #entry.items then
                     table.insert(content, ui.label({
-                        text = tostring(entry.n - #entry.items) .. " more packages (list capped at 200)",
+                        text = tostring(entry.n - #entry.items) .. " more updates (list capped at 200)",
                         fontSize = 11, color = "on_surface_variant",
                     }))
                 end

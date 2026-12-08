@@ -40,6 +40,7 @@ end
 
 local generation, lastRequest = 0, 0
 local configPath = noctalia.getConfig("topgrade_config") or ""
+local tackRepo = noctalia.getConfig("tack_repo") or ""
 
 local function publish()
     state.updateBlocked = updateBlocked
@@ -58,7 +59,9 @@ local function discoveryArgs()
         table.insert(args, noctalia.expandPath(configPath))
     end
     table.insert(args, "--dry-run")
-    table.insert(args, "--no-self-update")
+    table.insert(args, "--disable")
+    table.insert(args, "self_update")
+    table.insert(args, "--no-ask-retry")
     return args
 end
 
@@ -102,7 +105,7 @@ local function check(updateError, automatic)
     -- Only an accepted new check clears dismissal; in-flight results retain it.
     -- Retain visibility, not counts: fresh queries must never accumulate old totals.
     local refreshingVisible = not core.hidden(state)
-    state = { phase = "checking", refreshingVisible = refreshingVisible, dismissed = false, complete = false, total = 0, counts = {}, unknown = {}, hasArchSources = state.hasArchSources, step = "Discovering Pacman/AUR in Topgrade plan", updateError = updateError }
+    state = { phase = "checking", refreshingVisible = refreshingVisible, dismissed = false, complete = false, total = 0, counts = {}, unknown = {}, hasArchSources = state.hasArchSources, step = "Discovering update sources", updateError = updateError }
     publish()
     if not noctalia.commandExists("topgrade") then fail("Topgrade is not installed"); return end
     local dry = { "env", "LC_ALL=C", "NO_COLOR=1" }
@@ -119,6 +122,7 @@ local function check(updateError, automatic)
         end
         local steps, valid = core.discover(result.stdout or "")
         local queue, unknown = core.plan(steps)
+        if tackRepo ~= "" then table.insert(queue, core.tackCounter(noctalia.expandPath(tackRepo))) end
         state.hasArchSources = false
         for _, counter in ipairs(queue) do
             if counter.key == "pacman" then state.hasArchSources = true; break end
@@ -156,6 +160,7 @@ local function check(updateError, automatic)
                 pump()
             end
             if not noctalia.commandExists(counter.argv[1]) then unknownQuery("missing " .. counter.argv[1]); return end
+            if counter.key == "Tack pins" and not noctalia.commandExists("nix") then unknownQuery("missing nix"); return end
             local args = { "env", "LC_ALL=C", "NO_COLOR=1" }
             for _, arg in ipairs(counter.argv) do table.insert(args, arg) end
             local spawned = runOnce(args, function(queryResult)
@@ -170,7 +175,7 @@ local function check(updateError, automatic)
                 table.insert(state.counts, { key = counter.key, n = n, items = items })
                 state.total = state.total + n
                 pump()
-            end, 60000)
+            end, counter.key == "Tack pins" and 180000 or 60000)
             if not spawned then unknownQuery("could not start query") end
         end
         pump()
@@ -232,7 +237,7 @@ runUpdate = function()
             fail("Update tracking requires " .. dependency .. " (flock is provided by util-linux)"); return
         end
     end
-    local command = noctalia.getConfig("update_cmd") or "topgrade -k --no-self-update --notify-end never"
+    local command = noctalia.getConfig("update_cmd") or "topgrade -k --disable self_update --notify-end never"
     if not command:match("%S") then fail("Update command is empty"); return end
     if configPath ~= "" then
         command = command .. " --config " .. core.quote(noctalia.expandPath(configPath))
@@ -351,8 +356,10 @@ end)
 
 function onConfigChanged()
     local path = noctalia.getConfig("topgrade_config") or ""
-    if path ~= configPath then
+    local repo = noctalia.getConfig("tack_repo") or ""
+    if path ~= configPath or repo ~= tackRepo then
         configPath = path
+        tackRepo = repo
         generation = generation + 1
         if state.phase ~= "running" then
             state = { phase = "idle", complete = false, total = 0, counts = {}, unknown = {} }

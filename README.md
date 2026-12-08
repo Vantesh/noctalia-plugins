@@ -3,30 +3,25 @@
 Personal plugins for [Noctalia Shell](https://noctalia.dev), targeting plugin API 43
 (Noctalia v5.4.0).
 
-| Plugin           | Purpose                                          | Branch                  |
-| ---------------- | ------------------------------------------------ | ----------------------- |
-| Hyprbinds        | Read-only Hyprland Lua keybindings cheatsheet    | `feat/hyprbinds`        |
-| Topgrade Updater | Pacman/AUR counts and on-demand Topgrade updates | `feat/topgrade-updater` |
-| AULA F75         | Guarded wired keyboard lighting controls        | `feat/aula-f75-controls` |
+| Plugin           | Purpose |
+| ---------------- | ------- |
+| Hyprbinds        | Read-only Hyprland Lua keybindings cheatsheet |
+| Topgrade Updater | Pacman/AUR or NixOS Tack pin counts and on-demand updates |
+| AULA F75         | Guarded wired keyboard lighting controls |
 
 ## Installation
 
-Until the plugins are merged into `main`, use the desired branch as a local source:
+Add the published Git source and enable the plugin you want:
 
 ```sh
-git clone --branch feat/hyprbinds https://github.com/Vantesh/noctalia-plugins.git
-noctalia msg plugins source add noctalia-plugins path /absolute/path/to/noctalia-plugins
-noctalia msg plugins enable vantesh/hyprbinds
+noctalia msg plugins source add noctalia-plugins git https://github.com/Vantesh/noctalia-plugins.git
+noctalia msg plugins enable vantesh/topgrade-updater
 ```
 
-For Topgrade Updater, use `feat/topgrade-updater` and enable
-`vantesh/topgrade-updater`. The source path must point at the checkout root.
-Each plugin's README lists its requirements and settings.
-
-Once merged, use the Git source instead:
+For local development, use a path source pointing at the checkout root instead:
 
 ```sh
-noctalia msg plugins source add noctalia-plugins git https://github.com/Vantesh/noctalia-plugins
+noctalia msg plugins source add noctalia-plugins path /absolute/path/to/noctalia-plugins
 ```
 
 `catalog.toml` is generated after merges to `main`; the PR check rejects changes

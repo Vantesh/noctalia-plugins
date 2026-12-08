@@ -1,11 +1,11 @@
 id = "vantesh/topgrade-updater"
 name = "Topgrade Updater"
-version = "0.1.2"
+version = "0.2.0"
 plugin_api = 43
 author = "vantesh"
 license = "MIT"
 icon = "package"
-description = "Count Pacman/AUR packages and run full configured Topgrade in a terminal."
+description = "Count Pacman/AUR packages or NixOS Tack pins and run Topgrade in a terminal."
 tags = ["bar", "panel", "service", "system", "utility"]
 dependencies = ["topgrade", "env", "flock", "sh", "mktemp", "stat", "id"]
 
@@ -14,7 +14,7 @@ key = "update_cmd"
 type = "string"
 label_key = "settings.update_cmd"
 description_key = "settings.update_cmd_description"
-default = "topgrade -k --no-self-update --notify-end never"
+default = "topgrade -k --disable self_update --notify-end never"
 
 [[setting]]
 key = "terminal_cmd"
@@ -28,6 +28,13 @@ key = "topgrade_config"
 type = "file"
 label_key = "settings.config"
 description_key = "settings.config_description"
+default = ""
+
+[[setting]]
+key = "tack_repo"
+type = "string"
+label_key = "settings.tack_repo"
+description_key = "settings.tack_repo_description"
 default = ""
 
 [[setting]]
