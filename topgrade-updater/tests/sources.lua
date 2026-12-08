@@ -31,7 +31,8 @@ local function serviceResult(plan, replies, discoveryFlags, options)
     end
     env.noctalia = {
         getConfig = function(key) return (options.settings or {})[key] end,
-        commandExists = function(name) return not (name == "pacman" and options.missingPacman) end,
+        commandExists = function(name) return not ((name == "pacman" and options.missingPacman) or (name == "nix" and options.missingNix)) end,
+        expandPath = function(path) return path:gsub("^~/", "/home/test/") end,
         state = { set = function(_, value) latest = value end, watch = function() end },
         setUpdateInterval = function() end,
         formatTime = function() return "13:49" end,
@@ -52,7 +53,7 @@ local function serviceResult(plan, replies, discoveryFlags, options)
     }
     assert(loadfile("topgrade-updater/service.luau", "t", env))()
     env.onIpc("check")
-    assert(#responses == 0, "expected Arch queries must run")
+    assert(#responses == 0, "expected source queries must run")
     return assert(latest, "service must publish a result"), queries
 end
 local arch = header("System") .. "Dry running: /usr/bin/paru -Syu\n"
@@ -153,3 +154,42 @@ end
 local aurOnly, aurQueries = serviceResult(yayPlan, { result("", 2), result("aur-tool 1 -> 2") })
 assert(aurOnly.downloadBytes == nil and #aurQueries == 3, "AUR-only pending updates have no repository estimate")
 print("Arch scope regressions passed")
+
+local nixosPlan = header("Tack, NixOS and mise")
+    .. "Dry running: fish -c 'cd \"$HOME/Projects/nixos-config\" && nix develop -c tack update && nh os switch .'\n"
+    .. header("Summary")
+local settings = { tack_repo = "~/repo with 'quotes" }
+local tackReport = "# core\nnixpkgs: unchanged\nlocal: local path\n\n# desktop\nhome-manager: aaaaaaa -> bbbbbbb (ahead)\n"
+local nixos, nixQueries = serviceResult(nixosPlan, { result(tackReport) }, nil, { settings = settings })
+assert(nixos.complete and nixos.total == 1 and not nixos.hasArchSources and #nixos.counts == 1
+    and nixos.counts[1].key == "Tack pins" and nixos.counts[1].items[1].name == "home-manager"
+    and nixos.counts[1].items[1].from == "aaaaaaa" and nixos.counts[1].items[1].to == "bbbbbbb (ahead)",
+    "NixOS counts outdated input pins, not packages; unchanged and local pins are excluded")
+assert(#nixQueries == 2 and nixQueries[2] == "env LC_ALL=C NO_COLOR=1 sh -c cd "
+    .. core.quote("/home/test/repo with 'quotes") .. " && nix develop --quiet --no-warn-dirty -c tack look",
+    "Tack checks quote the expanded checkout and never update or rebuild")
+assert(nixQueries[1]:find("--dry-run --disable self_update --no-ask-retry", 1, true)
+    and not nixQueries[1]:find("--no-self-update", 1, true), "discovery uses Topgrade 18 flags")
+local nixClean = serviceResult(nixosPlan, { result("nixpkgs: unchanged\n") }, nil, { settings = settings })
+assert(nixClean.complete and nixClean.phase == "clean" and core.hidden(nixClean), "unchanged Tack pins are a verified zero")
+for _, reply in ipairs({
+    result(""), result("# core\n"), result("nixpkgs: FAILED: offline\n"),
+    result("nixpkgs: fixed pin, run `tack update` to verify\n"),
+    result("nixpkgs: DRIFT: a -> b\n"), result("nixpkgs: unchanged\nnixpkgs: unchanged\n"),
+    result("nixpkgs: unchanged\nunrecognized\n"),
+    result(tackReport, 1), result(tackReport, 0, "tack: auth failed"),
+    { timedOut = true }, { exitCode = 0, stdout = tackReport, stdoutTruncated = true },
+    { exitCode = 0, stdout = tackReport, stderrTruncated = true },
+}) do
+    local failed = serviceResult(nixosPlan, { reply }, nil, { settings = settings })
+    assert(not failed.complete and failed.phase == "unknown" and failed.total == 0 and #failed.unknown == 1,
+        "empty, failed, unchecked, or truncated Tack results must not claim the repository is clean")
+end
+local missingNix, missingQueries = serviceResult(nixosPlan, {}, nil, { settings = settings, missingNix = true })
+assert(not missingNix.complete and missingNix.unknown[1] == "Tack pins: missing nix" and #missingQueries == 1,
+    "missing Nix produces an actionable warning without a shell query")
+local mixed = serviceResult(arch .. header("Summary"),
+    { result("linux 1 -> 2\n"), result("", 1), result(tackReport) }, nil, { settings = settings })
+assert(mixed.complete and mixed.total == 2 and mixed.hasArchSources and #mixed.counts == 3,
+    "optional Tack checks preserve existing Arch sources and totals")
+print("NixOS Tack source checks passed")

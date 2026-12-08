@@ -74,7 +74,7 @@ require = nativeRequire
 expect(tooltipValue("Topgrade") == "OK", "startup tooltip must show Topgrade PATH availability")
 topgradeAvailable = false
 update()
-expect(tooltipValue("Topgrade") == "Not found" and tooltipValue("Status") == "No pending packages",
+expect(tooltipValue("Topgrade") == "Not found" and tooltipValue("Status") == "No pending updates",
     "missing Topgrade must not replace the separate update status")
 topgradeAvailable = true
 update()
@@ -96,7 +96,7 @@ publish({ phase = "ready", complete = true, total = 4, unknown = {},
     counts = { { key = "pacman", n = 3 }, { key = "AUR (yay)", n = 1 } }, checkedAt = "12:34" })
 expect(tooltipValue("Topgrade") == "OK" and tooltipValue("Status") == "Updates available",
     "pending updates must not replace Topgrade PATH availability")
-expect(tooltipValue("Pacman + AUR updates") == "4" and tooltipValue("Pacman") == "3"
+expect(tooltipValue("Updates") == "4" and tooltipValue("Pacman") == "3"
     and tooltipValue("AUR (yay)") == "1" and tooltipValue("Last checked") == "12:34",
     "tooltip must preserve aggregate and source counts and check time")
 expect(rendered.visible and rendered.text == "4" and rendered.glyph == "package",
@@ -111,7 +111,7 @@ expect(rendered.glyph == "settings", "plans without Arch sources restore the gea
 
 publish({ phase = "ready", total = 2, unknown = {}, updateBlocked = "tracking was lost" })
 expect(rendered.visible and rendered.color == "error" and tooltipValue("Status") == "Updates blocked: tracking was lost"
-    and tooltipValue("Topgrade") == "OK" and tooltipValue("Pacman + AUR updates") == "2",
+    and tooltipValue("Topgrade") == "OK" and tooltipValue("Updates") == "2",
     "the safety interlock remains visible in diagnostics without discarding counts")
 publish({ phase = "unknown", unknown = { "query failed" } })
 expect(not rendered.visible and rendered.text == "?", "missing total must render safely and hide by default")
@@ -207,7 +207,7 @@ expect(panels == 1 and latest().phase == "ready", "left-click opens panel withou
 serviceIpc(event)
 expect(latest().phase == "checking" and latest().total == 0 and not latest().complete
     and rendered.visible and rendered.text == "" and rendered.glyph == "pacman"
-    and tooltipValue("Pacman + AUR updates") == "Checking…",
+    and tooltipValue("Updates") == "Checking…",
     "native right-click refresh retains visible icon without claiming zero or reusing counts")
 expect(tooltipValue("Pacman") == nil and tooltipValue("Last checked") == latest().checkedAt,
     "checking tooltip must omit stale source counts and preserve the snapshot check time")

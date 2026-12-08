@@ -153,7 +153,7 @@ callbacks[1].callback(result(header("System") .. "Dry running: pacman -Syu\n" ..
 callbacks[2].callback(result("", 2))
 onIpc("update")
 callbacks[3].callback(result("/tmp/noctalia-topgrade.test123"))
-local updateCommand = "topgrade -k --no-self-update --notify-end never --config " .. core.quote(settings.topgrade_config)
+local updateCommand = "topgrade -k --disable self_update --notify-end never --config " .. core.quote(settings.topgrade_config)
 expect(terminal == dofile(root .. "completion.luau").command("/tmp/noctalia-topgrade.test123",
     { "sh", "-c", updateCommand }, "/run/user/1000/noctalia-topgrade.lock"), "wrapped default update uses exact flags and the same quoted config")
 receipt = "done 0\n"

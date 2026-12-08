@@ -134,7 +134,7 @@ watcher(state)
 assert(text(state.updateError), "update failure may be shown during refresh")
 state.phase, state.updateError, state.complete = "clean", nil, true
 watcher(state)
-assert(text("No enabled Pacman/AUR sources"), "fresh clean state replaces transient update failure")
+assert(text("No configured update sources"), "fresh clean state replaces transient update failure")
 state.phase, state.error = "error", "Topgrade discovery failed: offline"
 watcher(state)
 assert(text(state.error), "genuine discovery errors must remain visible")
