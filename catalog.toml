@@ -3,8 +3,8 @@
 [[plugin]]
 id = "vantesh/aula-f75"
 name = "AULA F75"
-version = "0.2.0"
-plugin_api = 43
+version = "0.2.1"
+plugin_api = 56
 author = "vantesh"
 license = "MIT"
 icon = "keyboard"
@@ -12,11 +12,21 @@ description = "Guarded wired keyboard lighting controls through aulaf75ctl."
 tags = ["bar", "panel", "service", "launcher", "utility"]
 dependencies = ["aulaf75ctl", "coreutils", "udevadm"]
 
+[[plugin.release]]
+plugin_api = 43
+version = "0.2.0"
+rev = "8a6fed4268619278e142996864c9770ce6f26102"
+
+[[plugin.release]]
+plugin_api = 42
+version = "0.1.0"
+rev = "f26e067fd68d0b0b2ef6b1e6cfd57247570fd831"
+
 [[plugin]]
 id = "vantesh/hyprbinds"
 name = "Hyprland Keybindings"
-version = "0.1.5"
-plugin_api = 43
+version = "0.1.6"
+plugin_api = 56
 author = "vantesh"
 license = "MIT"
 icon = "keyboard"
@@ -24,14 +34,34 @@ description = "A read-only cheatsheet of your Hyprland Lua shortcuts."
 tags = ["hyprland", "bar", "panel", "launcher", "utility"]
 dependencies = ["fontconfig", "nerd-fonts"]
 
+[[plugin.release]]
+plugin_api = 43
+version = "0.1.5"
+rev = "ac344616e3a4d4b18994b0e36259e270b1cfa1b6"
+
+[[plugin.release]]
+plugin_api = 33
+version = "0.1.4"
+rev = "57344b8b60922277ece2d09e55a7207401704696"
+
 [[plugin]]
 id = "vantesh/topgrade-updater"
 name = "Topgrade Updater"
-version = "0.2.0"
-plugin_api = 43
+version = "0.2.1"
+plugin_api = 56
 author = "vantesh"
 license = "MIT"
 icon = "package"
 description = "Count Pacman/AUR packages or NixOS Tack pins and run Topgrade in a terminal."
 tags = ["bar", "panel", "service", "system", "utility"]
 dependencies = ["topgrade", "env", "flock", "sh", "mktemp", "stat", "id"]
+
+[[plugin.release]]
+plugin_api = 43
+version = "0.2.0"
+rev = "57b939ba078b27ae0fc9309d21a271a327060fa2"
+
+[[plugin.release]]
+plugin_api = 33
+version = "0.1.1"
+rev = "bcc4ef4ff826397c88b9fef1ca215fb29fd0f6d5"
