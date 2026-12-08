@@ -4,13 +4,11 @@ local operations = require("./operations.luau")
 local snapshot, presented, opened = nil, nil, false
 local op = { phase = "idle" }
 local hoveredPalette
-local effectsOpen, effectCursor, effectHover, effectKeyboard = false, 1, nil, false
-local visibleEffects = {}
+local showClose
 local render
 local palette = { "Red", "Green", "Blue", "Yellow", "Magenta", "Cyan", "White", "Random" }
 -- These are the palette colors themselves, not interface/theme colors.
 local colors = { "#ef4444", "#22c55e", "#3b82f6", "#eab308", "#d946ef", "#06b6d4", "#ffffff", "surface_container" }
--- One theme-colored symbol mapping is shared by the trigger and list rows.
 local effectIcons = {
     [0] = "◐", [1] = "☀︎", [2] = "≋", [3] = "⌒", [4] = "ϟ", [5] = "☂︎",
     [6] = "◌", [7] = "◎", [8] = "✧", [10] = "↝", [11] = "↠", [12] = "✺",
@@ -21,8 +19,7 @@ local function effectLabel(id, name)
 end
 local function choose(kind, value)
     if kind == "effect" and value == 0 then kind, value = "off", nil end
-    if op.phase ~= "idle" or not operations.allowed(snapshot, kind, value) then return end
-    effectsOpen = false
+    if not opened or op.phase ~= "idle" or not operations.allowed(snapshot, kind, value) then return end
     operations.send({ action = "prepare", kind = kind, value = value })
 end
 local function field(name, value)
@@ -59,15 +56,16 @@ render = function()
                 }),
             }),
             ui.row({ key = "header-actions", gap = 5, align = "center" }, {
-            ui.button({ glyph = "power", variant = "ghost", controlSize = "sm", width = 26,
-                enabled = enabled and operations.allowed(s, powerKind), onClick = function() if enabled then choose(powerKind) end end }),
-            ui.button({ key = refreshing and "refresh-busy" or "refresh", glyph = "refresh", variant = "ghost", controlSize = "sm", width = 26,
-                enabled = not refreshing and op.phase == "idle",
-                onClick = function() if not refreshing and op.phase == "idle" then status.request() end end }),
-            ui.button({ glyph = "x", variant = "ghost", controlSize = "sm", width = 26, onClick = function() panel.close() end }),
+                ui.button({ glyph = "power", variant = "ghost", controlSize = "sm",
+                    tooltip = powerKind == "on" and "Turn lighting on" or "Turn lighting off",
+                    enabled = enabled and operations.allowed(s, powerKind), onClick = function() if enabled then choose(powerKind) end end }),
+                ui.button({ key = refreshing and "refresh-busy" or "refresh", glyph = "refresh", variant = "ghost", controlSize = "sm",
+                    tooltip = "Refresh device status", enabled = not refreshing and op.phase == "idle",
+                    onClick = function() if not refreshing and op.phase == "idle" then status.request() end end }),
+                ui.button({ glyph = "close", variant = "ghost", controlSize = "sm", visible = showClose,
+                    tooltip = "Close", onClick = function() panel.close() end }),
             }),
         }),
-        ui.separator({}),
     }
     if op.phase == "ready" then
         table.insert(rows, ui.label({ text = "Review lighting change", fontWeight = "bold", fontSize = 15 }))
@@ -89,7 +87,7 @@ render = function()
         table.insert(rows, ui.label({ text = op.phase == "applying" and "Applying… Do not disconnect." or "Preparing review…" }))
         if op.phase == "reviewing" then table.insert(rows, ui.button({ text = "Cancel", onClick = cancel })) end
     elseif view.phase == "ready" then
-        if c and c.active == 0 and not effectsOpen then
+        if c and c.active == 0 then
             table.insert(rows, ui.column({ gap = 12, padding = 14, fill = "surface_container", radius = 10 }, {
                 ui.glyph({ name = "moon", size = 26, color = "primary" }),
                 ui.label({ text = "Lighting is off", fontSize = 15, fontWeight = "bold" }),
@@ -99,50 +97,23 @@ render = function()
             }))
         end
         table.insert(rows, ui.label({ text = "Lighting effect", fontSize = 12, color = "on_surface_variant" }))
-        visibleEffects = c and c.effects or {}
-        local function activateEffect(index)
-            local effect = visibleEffects[index]
-            if effect and enabled then effectsOpen, effectKeyboard = false, false; choose("effect", effect.id); render() end
+        local effects = c and c.effects or {}
+        local options, activeIndex = {}, nil
+        for i, effect in ipairs(effects) do
+            options[i] = effectLabel(effect.id, effect.name)
+            if effect.id == c.active then activeIndex = i - 1 end
         end
-        table.insert(rows, ui.row({ key = "effect-select", gap = 12, paddingH = 14, paddingV = 12,
-            minHeight = 48, align = "center", radius = 12, fill = "surface_container", border = "outline_variant", borderWidth = 1,
-            onClick = enabled and function()
-                if effectsOpen and effectKeyboard then activateEffect(effectCursor); return end
-                effectsOpen = not effectsOpen
-                effectKeyboard, effectHover = false, nil
-                if effectsOpen then
-                    effectCursor = 1
-                    for i, e in ipairs(visibleEffects) do if e.id == c.active then effectCursor = i end end
-                end
+        -- Keep the measured label when the keyboard is in an unselectable mode.
+        local offset = activeIndex == nil and 1 or 0
+        if offset == 1 then table.insert(options, 1, effectLabel(c and c.active, view.active or "Unknown")) end
+        table.insert(rows, ui.select({ key = "effect-select", options = options, selectedIndex = activeIndex or 0,
+            enabled = enabled and #effects > 0, onChange = function(value)
+                local effect = effects[(tonumber(value) or -1) + 1 - offset]
+                if enabled and effect then choose("effect", effect.id) end
                 render()
-            end or nil }, {
-            ui.label({ text = effectLabel(c and c.active, view.active or "Unknown"), fontSize = 14, color = "on_surface", flexGrow = 1, maxLines = 1 }),
-            ui.glyph({ name = effectsOpen and "chevron-up" or "chevron-down", size = 14, color = "on_surface_variant" }),
+            end,
         }))
-        if effectsOpen and enabled then
-            local items = {}
-            for i, e in ipairs(visibleEffects) do
-                local selected, highlighted = e.id == c.active, effectHover == i or (effectKeyboard and effectCursor == i)
-                items[#items + 1] = ui.row({ key = "effect-" .. e.id, minHeight = 40, paddingH = 12, paddingV = 8,
-                    radius = 9, align = "center", fill = highlighted and "primary/0.08" or selected and "surface_container_high" or "surface_container",
-                    border = highlighted and "outline_variant" or "surface_container", borderWidth = 1,
-                    onClick = function() activateEffect(i) end,
-                    onHover = function(inside)
-                        local nextHover = inside == "true" and i or nil
-                        if nextHover ~= effectHover then effectHover = nextHover; render() end
-                    end }, {
-                    ui.label({ text = effectLabel(e.id, e.name), fontSize = 14, color = "on_surface", fontWeight = selected and "semibold" or "normal", maxLines = 1 }),
-                })
-            end
-            -- Constrain the viewport's parent; let the native scroll control fill
-            -- that slot rather than min/max-clamping the ScrollView itself.
-            table.insert(rows, ui.column({ key = "effect-viewport", height = math.min(#items, 5) * 42 + 8 }, {
-                ui.scroll({ key = "effect-options", flexGrow = 1, gap = 2,
-                    padding = 4, radius = 12, fill = "surface_container", border = "outline_variant", borderWidth = 1,
-                    revealKey = effectKeyboard and visibleEffects[effectCursor] and "effect-" .. visibleEffects[effectCursor].id or nil }, items),
-            }))
-        end
-        if c and not effectsOpen then
+        if c then
             for _, item in ipairs({ { "brightness", 9, "Brightness", "sun" }, { "speed", 4, "Animation speed", "wind" } }) do
                 local kind, maximum, name, icon = item[1], item[2], item[3], item[4]
                 if c[kind] ~= nil then
@@ -210,7 +181,7 @@ render = function()
 end
 function onOpen()
     op = noctalia.state.get(operations.KEY) or { phase = "idle" }
-    effectsOpen, effectHover, effectKeyboard = false, nil, false
+    showClose = noctalia.getSetting("shell.show_close_buttons") ~= false
     opened = true
     snapshot = noctalia.state.get(status.STATE)
     presented = snapshot and snapshot.phase == "ready" and snapshot or nil
@@ -219,13 +190,11 @@ function onOpen()
 end
 function onClose()
     opened, presented, hoveredPalette = false, nil, nil
-    effectsOpen, effectHover, effectKeyboard = false, nil, false
     if op.phase == "ready" or op.phase == "reviewing" then cancel() end
 end
 noctalia.state.watch(operations.KEY, function(value) op = value; render() end)
 noctalia.state.watch(status.STATE, function(value)
     snapshot = value
-    if value.phase ~= "ready" then effectsOpen, effectKeyboard = false, false end
     if value.phase == "ready" then presented = value elseif value.phase ~= "refreshing" then presented = nil end
     render()
 end)
@@ -234,14 +203,6 @@ end)
 -- every color keyboard-accessible and still prepare a review, never an apply.
 function onKey(chord, pressed)
     if not opened or not pressed then return end
-    if effectsOpen and (chord == "Up" or chord == "Down" or chord == "Home" or chord == "End") then
-        if chord == "Home" then effectCursor = 1
-        elseif chord == "End" then effectCursor = #visibleEffects
-        else effectCursor = math.max(1, math.min(#visibleEffects, effectCursor + (chord == "Down" and 1 or -1))) end
-        effectKeyboard, effectHover = true, nil
-        render()
-        return
-    end
     local index = type(chord) == "string" and chord:lower():match("^alt%+([1-8])$")
     if index then choose("palette", tonumber(index) - 1) end
 end

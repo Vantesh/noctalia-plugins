@@ -1,7 +1,8 @@
 --!nonstrict
 local shared = require("./shared.luau")
 local core = require("./core.luau")
-local snapshot = noctalia.state.get(shared.STATE)
+local snapshot, showClose
+local opened = false
 local expanded = {}
 local unknownOpen = false
 local render
@@ -27,6 +28,7 @@ local function headline(s)
 end
 
 render = function()
+    if not opened then return end
     local s = snapshot or { phase = "idle", total = 0, counts = {}, unknown = {} }
     local busy = s.phase == "checking" or s.phase == "running"
     local canCheck = not busy and not s.updateBlocked
@@ -38,12 +40,12 @@ render = function()
         ui.row({ gap = 8, align = "center" }, {
             ui.label({ text = "Topgrade Updater", fontWeight = "bold", fontSize = 16, color = "on_surface", flexGrow = 1 }),
             ui.button({
-                key = "check" .. (canCheck and "" or "-off"), glyph = "refresh", variant = "ghost",
+                key = "check" .. (canCheck and "" or "-off"), glyph = "refresh", variant = "ghost", controlSize = "sm",
                 enabled = canCheck, tooltip = "Check for updates",
                 onClick = function() if canCheck then shared.request("check") end end,
             }),
             ui.button({
-                glyph = "close", variant = "ghost", tooltip = "Close",
+                glyph = "close", variant = "ghost", controlSize = "sm", visible = showClose, tooltip = "Close",
                 onClick = function() panel.close() end,
             }),
         }),
@@ -155,5 +157,11 @@ render = function()
     }))
     panel.render(ui.column({ flexGrow = 1, gap = 10, align = "stretch" }, rows))
 end
-function onOpen() snapshot = noctalia.state.get(shared.STATE); render() end
+function onOpen()
+    opened = true
+    showClose = noctalia.getSetting("shell.show_close_buttons") ~= false
+    snapshot = noctalia.state.get(shared.STATE)
+    render()
+end
+function onClose() opened = false end
 noctalia.state.watch(shared.STATE, function(value) snapshot = value; render() end)

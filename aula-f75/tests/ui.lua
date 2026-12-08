@@ -3,11 +3,13 @@ local status = dofile("aula-f75/status.luau")
 local state, watchers, rendered, requests, closes, toggles = nil, {}, nil, 0, 0, 0
 local widget = {}
 local actions, operationWatcher = {}, nil
+local showClose
 local function ready()
     return { phase = "ready", message = "Connected · USB", active = "Self-defined", mode = "Per-key",
         brightness = "9 / 9", speed = "Unavailable", palette = "Unavailable", stored = "Storm (18)" }
 end
 noctalia = {
+    getSetting = function(key) assert(key == "shell.show_close_buttons"); return showClose end,
     state = { get = function(key) if key == "aula_f75.operation" then return nil end; return state end,
         set = function(key, value) if key == "aula_f75.action" then actions[#actions + 1] = value; return end; assert(key == status.REQUEST); requests = requests + 1 end,
         watch = function(key, callback) if key == "aula_f75.operation" then operationWatcher = callback; return end; assert(key == status.STATE); watchers[#watchers + 1] = callback end },
@@ -43,7 +45,9 @@ refresh = find(rendered, function(n) return n.props.key == "refresh" or n.props.
 assert(not refresh.props.enabled); refresh.props.onClick(); assert(requests == 2)
 local previous = rendered; close(); publish(ready()); assert(rendered == previous, "closed panel must not render")
 open(); assert(requests == 3 and text("Self-defined"))
-find(rendered, function(n) return n.props.glyph == "x" end).props.onClick(); assert(closes == 1)
+local closeButton = find(rendered, function(n) return n.props.glyph == "close" end)
+assert(closeButton.props.visible)
+closeButton.props.onClick(); assert(closes == 1)
 publish(status.problem("missing_cli")); assert(text("aulaf75ctl not installed") and not text("Self-defined"))
 close()
 dofile("aula-f75/widget.luau")
@@ -66,12 +70,9 @@ local slider = find(rendered, function(n) return n.kind == "slider" end)
 slider.props.onChange("4"); assert(#actions == 0, "drag changes must not launch review")
 slider.props.onDragEnd(); assert(#actions == 1 and actions[1].kind == "brightness" and actions[1].value == 4)
 local trigger = find(rendered, function(n) return n.props.key == "effect-select" end)
-trigger.props.onClick()
-local list = find(rendered,function(n)return n.props.key=="effect-options"end)
-assert(list and #list.children==4 and list.props.flexGrow==1)
-assert(find(rendered,function(n)return n.props.key=="effect-viewport"end).props.height==176)
-assert(not find(rendered,function(n)return n.kind=="input"end), "no search")
-find(rendered,function(n)return n.props.key=="effect-2"end).props.onClick()
+assert(trigger.kind == "select" and #trigger.props.options == 4 and trigger.props.selectedIndex == 2)
+trigger.props.onChange("2"); assert(#actions == 1, "active effect is a no-op")
+trigger.props.onChange("1")
 assert(actions[2].kind=="effect" and actions[2].value==2)
 operationWatcher({phase="ready",setting="effect",previous="Self-defined",requested="Respire"})
 assert(text("Review lighting change") and text("Apply Change"))
@@ -106,27 +107,19 @@ for _, id in ipairs({1,2,3,21,0}) do
 end
 print("AULA layout: intrinsic root, aligned header, dynamic views, single-row palette and stable refresh passed")
 
--- Trigger/list share labels and use restrained, contained native primitives.
-for _, e in ipairs({{1,"Fixed On","☀︎"},{2,"Respire","≋"},{4,"Flash Away","ϟ"},{21,"Self-defined","⚙︎"}}) do
-    local r=ready();r.active=e[2];r.controls={active=e[1],effects={{id=e[1],name=e[2]}},power=true}
-    open();publish(r)
-    local selector=find(rendered,function(n)return n.props.key=="effect-select"end)
-    assert(selector.props.radius==12 and selector.props.minHeight>=48)
-    selector.props.onClick()
-    local row=find(rendered,function(n)return n.props.key=="effect-"..e[1]end)
-    assert(row.children[1].props.text==e[3].."  "..e[2])
-    assert(row.props.fill=="surface_container_high" and #row.children==1,"selected row has subtle fill, no checkmark")
-    local before=#actions;row.props.onClick();assert(#actions==before,"active effect is a no-op")
-    close()
-end
-local r=ready();r.controls={active=1,effects={{id=1,name="Fixed On"},{id=2,name="Respire"},{id=21,name="Self-defined"}},palette=1,power=true}
+local r=ready();r.active="Storm";r.controls={active=18,effects={{id=1,name="Fixed On"},{id=21,name="Self-defined"},{id=0,name="Off"}},palette=1,power=true}
+showClose = false
 open();publish(r)
+assert(not find(rendered, function(n) return n.props.glyph == "close" end).props.visible)
 local selector=find(rendered,function(n)return n.props.key=="effect-select"end)
-selector.props.onClick();onKey("End",true)
-assert(find(rendered,function(n)return n.props.key=="effect-options"end).props.revealKey=="effect-21")
-local before=#actions;find(rendered,function(n)return n.props.key=="effect-select"end).props.onClick()
-assert(#actions==before+1 and actions[#actions].value==21,"arrow cursor activation requests review")
-publish(r)
+assert(selector.props.selectedIndex == 0 and text("Storm"), "unsupported current effect remains visible")
+local before = #actions
+selector.props.onChange("0"); selector.props.onChange("invalid")
+assert(#actions == before, "display-only and invalid indices never send requests")
+selector.props.onChange("2")
+assert(#actions == before + 1 and actions[#actions].value == 21, "placeholder does not offset the selected effect")
+selector.props.onChange("3")
+assert(actions[#actions].kind == "off" and actions[#actions].action == "prepare")
 local swatches=find(rendered,function(n)return n.props.key=="palette-swatches"end)
 assert(swatches.props.justify=="space_between" and #swatches.children==8)
 for _,circle in ipairs(swatches.children)do
@@ -134,6 +127,7 @@ for _,circle in ipairs(swatches.children)do
  assert(circle.props.onClick and not find(circle,function(n)return n.kind=="button"end),"focusable circle has no rectangular ghost button")
 end
 swatches.children[3].props.onClick();assert(actions[#actions].kind=="palette" and actions[#actions].value==2)
+onKey("Alt+8", true); assert(actions[#actions].kind == "palette" and actions[#actions].value == 7)
 swatches.children[3].props.onHover("true")
 swatches=find(rendered,function(n)return n.props.key=="palette-swatches"end)
 assert(swatches.children[3].props.border=="secondary" and swatches.children[3].props.borderWidth==3)
@@ -149,14 +143,17 @@ local header=find(rendered,function(n)return n.props.key=="header"end)
 assert(#header.children==2 and text("Connected · Test transport"),"two header groups keep transport under identity")
 local heading=text("Color palette")
 assert(heading and heading.kind=="label" and not text("Green"),"palette heading has no repeated selected color name")
-assert(find(rendered,function(n)return n.props.key=="effect-select"end).props.minHeight==48)
 publish(status.problem("disconnected"));assert(text("Disconnected") and not text("Connected · Test transport"))
 close()
-print("AULA header/palette: transport presentation, grouping, taller selector and concise heading passed")
+print("AULA header/palette: transport presentation, grouping and concise heading passed")
 
 local checkingRestore=ready();checkingRestore.busy=true
 checkingRestore.controls={active=0,effects={{id=1,name="Fixed On"}},power=true}
 open();publish(checkingRestore)
 assert(not find(rendered,function(n)return n.props.key=="refresh-busy"end).props.enabled,"restoration probe must visibly gate refresh")
-assert(not find(rendered,function(n)return n.props.key=="effect-select"end).props.onClick,"restoration probe must visibly gate effect selection")
+local disabled = find(rendered,function(n)return n.props.key=="effect-select"end)
+before = #actions
+assert(not disabled.props.enabled, "restoration probe must visibly gate effect selection")
+disabled.props.onChange("1")
+assert(#actions == before, "disabled selection must not queue a review")
 close()

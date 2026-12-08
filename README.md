@@ -1,7 +1,7 @@
 # Noctalia Plugins
 
-Personal plugins for [Noctalia Shell](https://noctalia.dev), targeting plugin API 43
-(Noctalia v5.4.0).
+Personal plugins for [Noctalia Shell](https://noctalia.dev), requiring plugin API 56
+(Noctalia v5.6.0 or newer).
 
 | Plugin           | Purpose |
 | ---------------- | ------- |
