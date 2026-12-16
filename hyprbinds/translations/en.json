@@ -1,22 +1,18 @@
 {
-  "settings": {
-    "config": {
-      "label": "Hyprland Lua configuration",
-      "description": "Main file to scan, following literal imports without executing Lua."
-    },
-    "super": {
-      "label": "Super key representation",
-      "description": "Choose the Windows logo, macOS Command symbol, Linux logo, or Super text.",
-      "windows": "",
-      "apple": "⌘",
-      "linux": "",
-      "text": "Super"
-    },
-    "icons": {
-      "label": "Icon style",
-      "auto": "Automatic (recommended)",
-      "nerd": "Nerd Font",
-      "text": "Text"
-    }
-  }
+  "title": "Hyprland Keybindings",
+  "launcher": "Browse active shortcuts",
+  "all": "All shortcuts",
+  "search": "Search actions or keys",
+  "clear": "Clear search",
+  "refresh": "Refresh shortcuts (Ctrl+R)",
+  "count": {
+    "one": "1 shortcut",
+    "other": "{count} shortcuts"
+  },
+  "close": "Close",
+  "loading": "Reading shortcuts…",
+  "empty": "No active shortcuts",
+  "no_matches": "No matching shortcuts",
+  "failed": "Could not read shortcuts. Check that hyprctl can reach Hyprland.",
+  "stale": "Refresh failed. Showing previous shortcuts."
 }
