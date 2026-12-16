@@ -52,14 +52,14 @@ rev = "57344b8b60922277ece2d09e55a7207401704696"
 [[plugin]]
 id = "vantesh/topgrade-updater"
 name = "Topgrade Updater"
-version = "0.2.1"
+version = "0.3.0"
 plugin_api = 56
 author = "vantesh"
 license = "MIT"
 icon = "package"
-description = "Count Pacman/AUR packages or NixOS Tack pins and run Topgrade in a terminal."
-tags = ["bar", "panel", "service", "system", "utility"]
-dependencies = ["topgrade", "env", "flock", "sh", "mktemp", "stat", "id"]
+description = "Compare Pacman and AUR package versions and run Topgrade in a terminal."
+tags = ["arch", "bar", "panel", "service", "system"]
+dependencies = ["topgrade", "pacman", "checkupdates", "yay", "paru", "env", "flock", "sh", "mktemp", "stat", "id"]
 
 [[plugin.release]]
 plugin_api = 43
