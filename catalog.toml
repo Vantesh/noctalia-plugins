@@ -25,14 +25,19 @@ rev = "f26e067fd68d0b0b2ef6b1e6cfd57247570fd831"
 [[plugin]]
 id = "vantesh/hyprbinds"
 name = "Hyprland Keybindings"
-version = "0.1.6"
-plugin_api = 56
+version = "0.2.0"
+plugin_api = 61
 author = "vantesh"
 license = "MIT"
 icon = "keyboard"
-description = "A read-only cheatsheet of your Hyprland Lua shortcuts."
+description = "Search the shortcuts active in your Hyprland session."
 tags = ["hyprland", "bar", "panel", "launcher", "utility"]
-dependencies = ["fontconfig", "nerd-fonts"]
+dependencies = ["hyprctl"]
+
+[[plugin.release]]
+plugin_api = 56
+version = "0.1.6"
+rev = "45947c3f922f50cb5afa8df3959fce8623c40cc5"
 
 [[plugin.release]]
 plugin_api = 43
