@@ -6,7 +6,7 @@ Noctalia v5.8.0 (API 61); the other plugins require v5.6.0 (API 56).
 | Plugin           | Purpose |
 | ---------------- | ------- |
 | Hyprbinds        | Search active Hyprland shortcuts |
-| Topgrade Updater | Pacman/AUR or NixOS Tack pin counts and on-demand updates |
+| Topgrade Updater | Pacman/AUR package counts and on-demand updates |
 | AULA F75         | Guarded wired keyboard lighting controls |
 
 ## Installation

@@ -21,7 +21,7 @@ for line in manifest:lines() do
     end
 end
 manifest:close()
-assert(declared.glyph.scope == "widget.setting" and declared.glyph.type == "glyph"
+assert(declared.glyph.scope == "widget.setting" and declared.glyph.type == "string"
     and declared.glyph.default == '""', "empty widget glyph must default to automatic selection")
 
 assert(declared.hide_on_empty.scope == "widget.setting" and declared.hide_on_empty.type == "bool"
@@ -52,7 +52,6 @@ noctalia = {
         get = function() return state end,
         watch = function(_, callback) watcher = callback end,
     },
-    setUpdateInterval = function() end,
 }
 barWidget = {
     setGlyph = function(value) rendered.glyph = value end,
@@ -78,12 +77,12 @@ require = nativeRequire
 
 expect(tooltipValue("Topgrade") == "OK", "startup tooltip must show Topgrade PATH availability")
 topgradeAvailable = false
-update()
-expect(tooltipValue("Topgrade") == "Not found" and tooltipValue("Status") == "No pending updates",
+watcher(state)
+expect(tooltipValue("Topgrade") == "Not found" and tooltipValue("Status") == "Not checked yet",
     "missing Topgrade must not replace the separate update status")
 topgradeAvailable = true
-update()
-expect(tooltipValue("Topgrade") == "OK", "timer rendering must refresh Topgrade PATH availability")
+watcher(state)
+expect(tooltipValue("Topgrade") == "OK", "state changes refresh Topgrade PATH availability")
 expect(not rendered.visible, "startup without a snapshot must hide the empty pacman icon")
 
 local function publish(value)
@@ -94,30 +93,30 @@ local clean = { phase = "clean", complete = true, total = 0, unknown = {} }
 publish(clean)
 expect(not rendered.visible, "unset hide setting must hide confirmed clean results")
 settings.hide_on_empty = false
-update()
+watcher(state)
 expect(rendered.visible, "explicit false must override default hiding on the same clean result")
 settings.glyph = "package"
 publish({ phase = "ready", complete = true, total = 4, unknown = {},
     counts = { { key = "pacman", n = 3 }, { key = "AUR (yay)", n = 1 } }, checkedAt = "12:34" })
-expect(tooltipValue("Topgrade") == "OK" and tooltipValue("Status") == "Updates available",
+expect(tooltipValue("Topgrade") == "OK" and tooltipValue("Status") == "4 updates available",
     "pending updates must not replace Topgrade PATH availability")
-expect(tooltipValue("Updates") == "4" and tooltipValue("Pacman") == "3"
+expect(tooltipValue("Pacman") == "3"
     and tooltipValue("AUR (yay)") == "1" and tooltipValue("Last checked") == "12:34",
     "tooltip must preserve aggregate and source counts and check time")
 expect(rendered.visible and rendered.text == "4" and rendered.glyph == "package",
     "updates must display their count with the configured glyph")
 
-settings.glyph = "󱄅"
-update()
-expect(rendered.glyph == nil and rendered.text == "󱄅 4" and rendered.textColor == "primary",
-    "a literal NixOS glyph must use the text font and retain the update count")
+settings.glyph = "⚙"
+watcher(state)
+expect(rendered.glyph == nil and rendered.text == "⚙ 4" and rendered.textColor == "primary",
+    "a literal glyph must use the text font and retain the update count")
 publish({ phase = "checking", total = 4, unknown = {} })
-expect(rendered.text == "󱄅" and rendered.textColor == "on_surface_variant",
+expect(rendered.text == "⚙" and rendered.textColor == "on_surface_variant",
     "checking with a literal glyph must retain the icon without the old count")
 
 settings.glyph, settings.hide_on_empty = "", nil
 state.hasArchSources = true
-update()
+watcher(state)
 expect(rendered.glyph == "pacman" and rendered.textColor == "on_surface",
     "clearing the override restores Pacman and the default text color")
 publish({ phase = "clean", total = 0, unknown = {}, hasArchSources = false })
@@ -125,7 +124,7 @@ expect(rendered.glyph == "settings", "plans without Arch sources restore the gea
 
 publish({ phase = "ready", total = 2, unknown = {}, updateBlocked = "tracking was lost" })
 expect(rendered.visible and rendered.color == "error" and tooltipValue("Status") == "Updates blocked: tracking was lost"
-    and tooltipValue("Topgrade") == "OK" and tooltipValue("Updates") == "2",
+    and tooltipValue("Topgrade") == "OK" and rendered.text == "2",
     "the safety interlock remains visible in diagnostics without discarding counts")
 publish({ phase = "unknown", unknown = { "query failed" } })
 expect(not rendered.visible and rendered.text == "?", "missing total must render safely and hide by default")
@@ -140,7 +139,7 @@ expect(rendered.visible and rendered.text == "1?" and rendered.color == "error"
     and tooltipValue("Status") == "offline" and tooltipValue("Check warnings") == "query failed",
         "positive incomplete error counts remain visible with diagnostics")
 topgradeAvailable = false
-update()
+watcher(state)
 expect(tooltipValue("Topgrade") == "Not found" and tooltipValue("Status") == "offline",
     "missing Topgrade must not discard check errors")
 topgradeAvailable = true
@@ -150,7 +149,7 @@ local dismissed = { phase = "ready", total = 4, complete = false,
 publish(dismissed)
 expect(not rendered.visible and rendered.text == "4?", "dismiss hides positive incomplete counts with default hiding")
 settings.hide_on_empty = false
-update()
+watcher(state)
 expect(not rendered.visible, "dismiss hides independently even with hiding disabled")
 
 publish({ phase = "checking", total = 0, unknown = {}, dismissed = false })
@@ -185,6 +184,7 @@ noctalia.runAsync = function(args, callback)
     return true
 end
 noctalia.formatTime = function() return "12:34" end
+noctalia.setUpdateInterval = function() end
 local panels = 0
 noctalia.togglePanel = function(id)
     assert(id == "vantesh/topgrade-updater:panel")
@@ -221,7 +221,7 @@ expect(panels == 1 and latest().phase == "ready", "left-click opens panel withou
 serviceIpc(event)
 expect(latest().phase == "checking" and latest().total == 0 and not latest().complete
     and rendered.visible and rendered.text == "" and rendered.glyph == "pacman"
-    and tooltipValue("Updates") == "Checking…",
+    and tooltipValue("Status") == latest().step,
     "native right-click refresh retains visible icon without claiming zero or reusing counts")
 expect(tooltipValue("Pacman") == nil and tooltipValue("Last checked") == latest().checkedAt,
     "checking tooltip must omit stale source counts and preserve the snapshot check time")

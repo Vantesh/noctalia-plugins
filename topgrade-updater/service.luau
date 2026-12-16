@@ -40,7 +40,6 @@ end
 
 local generation, lastRequest = 0, 0
 local configPath = noctalia.getConfig("topgrade_config") or ""
-local tackRepo = noctalia.getConfig("tack_repo") or ""
 
 local function publish()
     state.updateBlocked = updateBlocked
@@ -105,7 +104,11 @@ local function check(updateError, automatic)
     -- Only an accepted new check clears dismissal; in-flight results retain it.
     -- Retain visibility, not counts: fresh queries must never accumulate old totals.
     local refreshingVisible = not core.hidden(state)
-    state = { phase = "checking", refreshingVisible = refreshingVisible, dismissed = false, complete = false, total = 0, counts = {}, unknown = {}, hasArchSources = state.hasArchSources, step = "Discovering update sources", updateError = updateError }
+    state = {
+        phase = "checking", refreshingVisible = refreshingVisible, dismissed = false,
+        complete = false, total = 0, counts = {}, unknown = {}, hasArchSources = state.hasArchSources,
+        step = "Reading the Topgrade plan…", updateError = updateError,
+    }
     publish()
     if not noctalia.commandExists("topgrade") then fail("Topgrade is not installed"); return end
     local dry = { "env", "LC_ALL=C", "NO_COLOR=1" }
@@ -122,11 +125,7 @@ local function check(updateError, automatic)
         end
         local steps, valid = core.discover(result.stdout or "")
         local queue, unknown = core.plan(steps)
-        if tackRepo ~= "" then table.insert(queue, core.tackCounter(noctalia.expandPath(tackRepo))) end
-        state.hasArchSources = false
-        for _, counter in ipairs(queue) do
-            if counter.key == "pacman" then state.hasArchSources = true; break end
-        end
+        state.hasArchSources = #queue > 0
         if (result.stderr or ""):match("%S") then
             table.insert(unknown, "Topgrade discovery diagnostics: " .. result.stderr)
         end
@@ -153,14 +152,13 @@ local function check(updateError, automatic)
                 estimateDownload()
                 return
             end
-            state.step = counter.key
+            state.step = "Checking " .. core.sourceName(counter.key) .. "…"
             publish()
             local function unknownQuery(message)
                 table.insert(state.unknown, counter.key .. ": " .. message)
                 pump()
             end
             if not noctalia.commandExists(counter.argv[1]) then unknownQuery("missing " .. counter.argv[1]); return end
-            if counter.key == "Tack pins" and not noctalia.commandExists("nix") then unknownQuery("missing nix"); return end
             local args = { "env", "LC_ALL=C", "NO_COLOR=1" }
             for _, arg in ipairs(counter.argv) do table.insert(args, arg) end
             local spawned = runOnce(args, function(queryResult)
@@ -169,13 +167,15 @@ local function check(updateError, automatic)
                 if not items then unknownQuery(err); return end
 
                 local n = #items
-                if counter.key == "pacman" then repoBatches = core.downloadBatches(items) end
+                if counter.key == "pacman" and noctalia.getConfig("show_download_size") ~= false then
+                    repoBatches = core.downloadBatches(items)
+                end
                 -- Bound shared-state size without understating the count.
-                while #items > 200 do table.remove(items) end
+                while #items > core.LIST_LIMIT do table.remove(items) end
                 table.insert(state.counts, { key = counter.key, n = n, items = items })
                 state.total = state.total + n
                 pump()
-            end, counter.key == "Tack pins" and 180000 or 60000)
+            end, 60000)
             if not spawned then unknownQuery("could not start query") end
         end
         pump()
@@ -356,10 +356,8 @@ end)
 
 function onConfigChanged()
     local path = noctalia.getConfig("topgrade_config") or ""
-    local repo = noctalia.getConfig("tack_repo") or ""
-    if path ~= configPath or repo ~= tackRepo then
+    if path ~= configPath then
         configPath = path
-        tackRepo = repo
         generation = generation + 1
         if state.phase ~= "running" then
             state = { phase = "idle", complete = false, total = 0, counts = {}, unknown = {} }
