@@ -1,279 +1,203 @@
 --!nonstrict
-local parser = require("./lib/parser.luau")
-local icons = require("./lib/icons.luau")
-local view = require("./lib/view.luau")
-local fonts = require("./lib/fonts.luau")
-local opened, loading = false, false
-local showClose
-local bindings, diagnostics, nodes = {}, {}, {}
-local query, style, message = "", "text", ""
-local normalizedQuery = ""
-local prepared, preparation, presentationVersion, tokenVersion = {}, nil, 0, 0
-local frameBudget, iterationLimit = 0.003, 4096
-local job, build = nil, nil
-local count, headerCount, contentWidth = 0, 0, 1340
-local collected, viewReady, renderedQuery = false, false, ""
-local columns, columnWidth = view.layout(contentWidth)
-local inputKey = 0
-local iconStyle, fontProfile, fontPending, fontStarted = "auto", {}, nil, false
-local cacheVersion = 1
--- Noctalia recreates panel VMs when settings change. Retain only source results,
--- not controls, so presentation preferences never trigger configuration reads.
-local cached = noctalia.state.get("keycaps.source")
-if cached and cached.version == cacheVersion and cached.path == noctalia.getConfig("config_path") then
-    bindings, diagnostics, collected = cached.bindings, cached.diagnostics, true
+local binds = require("./binds.luau")
+local tr = noctalia.tr
+local order = {
+    {"Applications", "grid-dots"}, {"Desktop tools", "tool"},
+    {"Windows", "app-window"}, {"Focus & move", "arrows-move"},
+    {"Layout", "layout-columns"}, {"Workspaces", "stack-2"},
+    {"Capture", "screenshot"}, {"Media & audio", "headphones"},
+    {"Display", "device-desktop"}, {"System", "adjustments-horizontal"}, {"Session", "power"},
+}
+local keyGlyphs = {
+    Super = "brand-windows", Shift = "arrow-big-up", Return = "corner-down-left", Enter = "corner-down-left",
+    Left = "arrow-left", Right = "arrow-right", Up = "arrow-up", Down = "arrow-down",
+    BackSpace = "backspace", Tab = "arrow-bar-to-right",
+}
+local snapshot, groups = nil, {}
+local query, active, inputKey = "", nil, 0
+local request, loading, failed = 0, false, false
+local listKey = 0
+local navHeight = 640
+
+local function groupRows(rows)
+    local ordered, byName, extra = {}, {}, {}
+    for _, item in ipairs(order) do
+        byName[item[1]] = {name = item[1], glyph = item[2], rows = {}}
+    end
+    for _, row in ipairs(rows) do
+        local group = byName[row.header]
+        if not group then
+            group = {name = row.header, glyph = "keyboard", rows = {}}
+            byName[row.header] = group
+            extra[#extra + 1] = group
+        end
+        group.rows[#group.rows + 1] = row
+    end
+    for _, item in ipairs(order) do
+        local group = byName[item[1]]
+        if #group.rows > 0 then ordered[#ordered + 1] = group end
+    end
+    for _, group in ipairs(extra) do ordered[#ordered + 1] = group end
+    for _, group in ipairs(ordered) do group.compact = binds.compact(group.rows) end
+    if active and (not byName[active] or #byName[active].rows == 0) then active = nil end
+    return ordered
+end
+
+local function keycap(key, modifier)
+    local glyph = keyGlyphs[key]
+    local color = modifier and "on_surface_variant" or "primary"
+    local parts = {}
+    if glyph then parts[1] = ui.glyph({name = glyph, size = 19, color = color}) end
+    if not glyph or key == "Shift" or key == "Return" or key == "Enter" then
+        parts[#parts + 1] = ui.label({text = key, color = color, fontWeight = "semibold",
+            fontSize = 14, maxWidth = 130, maxLines = 1, textAlign = "center"})
+    end
+    return ui.row({gap = 5, paddingH = 9, minWidth = 36, height = 32, radius = 7, justify = "center",
+        fill = modifier and "on_surface/0.07" or "primary/0.12", align = "center"}, parts)
+end
+
+local function shortcut(row)
+    if row.node then return row.node end
+    local parts = {ui.label({text = row.description, fontSize = 15, flexGrow = 1, maxLines = 2})}
+    local start = 1
+    for mod, nextKey in row.shortcut:gmatch("(.-) %+ ()") do
+        parts[#parts + 1] = keycap(mod, true)
+        start = nextKey
+    end
+    parts[#parts + 1] = keycap(row.shortcut:sub(start), false)
+    row.node = ui.row({gap = 7, paddingV = 7, align = "center",
+        tooltip = row.description .. "  ·  " .. row.shortcut}, parts)
+    return row.node
+end
+
+-- Limit direct children even for large generated submaps.
+local function pack(nodes, gap)
+    if #nodes <= 128 then return nodes end
+    local chunks = {}
+    for start = 1, #nodes, 128 do
+        local chunk = {}
+        for i = start, math.min(start + 127, #nodes) do chunk[#chunk + 1] = nodes[i] end
+        chunks[#chunks + 1] = ui.column({gap = gap}, chunk)
+    end
+    return pack(chunks, gap)
 end
 
 local function render()
-    local contents = nodes
-    if #contents == 0 then
-        contents = {ui.column({paddingV = 48, gap = 12, align = "center"}, {
-            ui.glyph({name = "keyboard", size = 36, color = "on_surface_variant"}),
-            ui.label({text = loading and "Reading Lua configuration…" or build and "Filtering shortcuts…"
-                or query ~= "" and "No matching shortcuts" or "No literal hl.bind declarations found", fontSize = 17}),
-            ui.label({text = "Read-only • Your Lua configuration is never executed", color = "on_surface_variant", fontSize = 12}),
-        })}
+    local nav, results, count = {}, {}, 0
+    local text = query:lower()
+    local chord = text:gsub("%s", ""):gsub("return", "enter")
+    local function category(name, glyph)
+        nav[#nav + 1] = ui.button({text = name or tr("all"), glyph = glyph, glyphSize = 20,
+            fontSize = 15, controlSize = "lg", contentAlign = "start",
+            selected = active == name, variant = "ghost", onClick = function()
+                active, listKey = name, listKey + 1
+                render()
+            end})
     end
-    local title = ui.row({gap = 12, align = "center", width = contentWidth >= 1000 and 330 or contentWidth - 60}, {
-        ui.row({width = 44, height = 44, radius = 10, fill = "primary/0.12", border = "primary/0.5", borderWidth = 1,
-            align = "center", justify = "center"}, {ui.glyph({name = "keyboard", size = 27, color = "primary"})}),
-        ui.column({gap = 4, flexGrow = 1}, {
-            ui.label({text = "Hyprland Keybindings", fontSize = 21, fontWeight = "bold"}),
-            ui.label({text = "Quick reference for your shortcuts", fontSize = 12, color = "on_surface_variant"}),
-        }),
-    })
-    local search = ui.row({gap = 8, paddingH = 10, radius = 9, fill = "surface/0.65", border = "outline_variant/0.45", borderWidth = 1, flexGrow = 1, align = "center"}, {
-        ui.glyph({name = "search", size = 17, color = "on_surface_variant"}),
-        ui.input({key = "search-" .. inputKey, value = query, placeholder = "Search keybindings…", frameVisible = false,
-            flexGrow = 1, focus = true, onChange = "searchChanged"}),
-    })
-    local settings = ui.button({glyph = "settings", variant = "outline", tooltip = "Plugin settings", onClick = "openPreferences"})
-    local refreshButton = ui.button({glyph = "refresh", text = "Refresh", variant = "primary", enabled = not loading, onClick = "refresh"})
-    local close = ui.button({key = "close", glyph = "close", variant = "ghost", controlSize = "sm", visible = showClose,
-        tooltip = "Close", onClick = function() panel.close() end})
-    local toolbar
-    if contentWidth >= 1000 then
-        toolbar = ui.row({gap = 12, align = "center"}, {title, search, settings, refreshButton, close})
-    else
-        toolbar = ui.column({gap = 12}, {
-            ui.row({gap = 12, align = "center", justify = "space_between"}, {title, close}),
-            ui.row({gap = 8, align = "center"}, {search, settings, refreshButton}),
-        })
+    category(nil, "keyboard")
+    for _, group in ipairs(groups) do
+        category(group.name, group.glyph)
+        if not active or active == group.name then
+            local all = text == "" or group.name:lower():find(text, 1, true)
+            local matches = {}
+            for _, row in ipairs(text == "" and group.compact or group.rows) do
+                if all or row.search:find(chord, 1, true) or noctalia.fuzzyScore(text, row.description) ~= nil then
+                    matches[#matches + 1] = shortcut(row)
+                    count = count + (row.count or 1)
+                end
+            end
+            if #matches > 0 then
+                results[#results + 1] = ui.label({text = group.name, color = "primary",
+                    fontSize = 18, fontWeight = "semibold"})
+                results[#results + 1] = ui.column({}, pack(matches, 0))
+            end
+        end
+    end
+    if failed then
+        table.insert(results, 1, ui.label({text = tr(snapshot and "stale" or "failed"), color = "error"}))
+    elseif count == 0 then
+        results[1] = ui.label({text = tr(loading and "loading" or text == "" and "empty" or "no_matches")})
     end
     panel.render(ui.column({gap = 14, flexGrow = 1}, {
-        toolbar,
-        ui.label({text = tostring(#bindings) .. " discovered  ·  " .. tostring(count) .. " shown  ·  " .. tostring(headerCount) .. " headers"
-            .. (loading and "  ·  Refreshing…" or build and "  ·  Filtering…" or ""), color = "on_surface_variant", fontSize = 12}),
-        ui.label({text = message, visible = message ~= "", color = "on_surface_variant", fontSize = 12}),
-        ui.scroll({key = "results", flexGrow = 1, gap = 14}, contents),
-        ui.label({text = "Read-only cheatsheet  ·  Esc to close", fontSize = 11, color = "on_surface_variant"}),
+        ui.row({gap = 10, align = "center"}, {
+            ui.glyph({name = "search", size = 21, color = "primary"}),
+            ui.input({key = "search-" .. inputKey, value = query, placeholder = tr("search"),
+                fontSize = 17, frameVisible = false, focus = true, selectAll = true,
+                flexGrow = 1, onChange = "searchChanged"}),
+            ui.button({glyph = "backspace", variant = "ghost", tooltip = tr("clear"), visible = query ~= "",
+                onClick = function() inputKey = inputKey + 1; searchChanged("") end}),
+            ui.label({text = noctalia.trp("count", count, {count = count}), color = "on_surface_variant", fontSize = 13}),
+            ui.button({glyph = "refresh", variant = "ghost", tooltip = tr("refresh"),
+                enabled = not loading, onClick = "refresh"}),
+            ui.button({glyph = "close", variant = "ghost", tooltip = tr("close"),
+                visible = noctalia.getSetting("shell.show_close_buttons") ~= false, onClick = panel.close}),
+        }),
+        ui.separator({}),
+        ui.row({gap = 28, flexGrow = 1, align = "stretch"}, {
+            #nav * 48 <= navHeight and ui.column({width = 224, justify = "space_between"}, nav)
+                or ui.scroll({width = 184, gap = 4}, pack(nav, 4)),
+            ui.scroll({key = "list-" .. listKey, gap = 14, flexGrow = 1, paddingH = 8}, pack(results, 14)),
+        }),
     }))
 end
 
-local function wake()
-    if opened then panel.setNeedsFrameTick(true) end
-end
-local function startBuild()
-    build = {index = 1, groups = {}, count = 0, headers = 0, query = normalizedQuery}
-    wake()
-end
-
-local function preparePresentation(sourceChanged, tokensChanged)
-    if sourceChanged then prepared = {} end
-    if tokensChanged then tokenVersion = tokenVersion + 1 end
-    presentationVersion = presentationVersion + 1
-    preparation = {index = 1}
-    viewReady = false
-    startBuild()
-end
-
-local function prepareOne()
-    local index = preparation.index
-    local binding = bindings[index]
-    if not binding then preparation = nil; return end
-    local entry = prepared[index]
-    if not entry then
-        entry = {search = icons.prepareSearch(binding), description = icons.wrapText(binding.description)}
-        prepared[index] = entry
-    end
-    if entry.tokenVersion ~= tokenVersion then
-        entry.tokens = icons.tokens(binding.shortcut, style, iconStyle, fontProfile)
-        entry.tokenVersion = tokenVersion
-    end
-    if entry.version ~= presentationVersion then
-        entry.shortcut, entry.width = view.shortcut(binding.shortcut, style, view.keyBudget(columnWidth),
-            iconStyle, fontProfile, entry.tokens)
-        entry.row, entry.rowWidth = nil, nil
-        entry.version = presentationVersion
-    end
-    preparation.index = index + 1
+function searchChanged(value)
+    query, listKey = value, listKey + 1
+    render()
 end
 
 function refresh()
-    if not opened then return end
-    if job then job:cancel() end
-    loading, message, build = true, "", nil
-    job = parser.new({readFileAsync = noctalia.readFileAsync, home = noctalia.expandPath("~")},
-        noctalia.getConfig("config_path"), wake)
-    wake()
+    if loading then return end
+    request = request + 1
+    local id = request
+    loading, failed = true, false
+    render()
+    local function complete(result)
+        if id ~= request then return end
+        loading = false
+        if not result or result.exitCode ~= 0 or result.timedOut or result.stdoutTruncated then
+            failed = true
+        elseif result.stdout ~= snapshot then
+            local ok, data = pcall(binds.decode, result.stdout)
+            if ok and data then
+                groups, snapshot = groupRows(data), result.stdout
+                -- Give the initial native keycap tree its own frame budget.
+                panel.setNeedsFrameTick(true)
+                return
+            else
+                failed = true
+            end
+        end
+        render()
+    end
+    local ok, started = pcall(noctalia.runAsync, {"hyprctl", "-j", "binds"}, complete)
+    if not ok or not started then complete(nil) end
+end
+
+function onFrameTick()
+    panel.setNeedsFrameTick(false)
     render()
 end
 
 function onOpen()
-    opened = true
-    showClose = noctalia.getSetting("shell.show_close_buttons") ~= false
     inputKey = inputKey + 1
-    local previousStyle, previousColumnWidth, previousColumns, previousIcons = style, columnWidth, columns, iconStyle
-    style = noctalia.getConfig("super_style")
-    iconStyle = noctalia.getConfig("icon_style") or "auto"
-    if not fontStarted then
-        fontStarted = true
-        fonts.probe(noctalia, function(profile)
-            -- Async completion stores data only; tree work stays in bounded frames.
-            fontPending = profile
-            wake()
-        end)
-    end
-    contentWidth = 1340
     local focused = noctalia.focusedOutputName()
     for _, output in ipairs(noctalia.outputs()) do
-        if output.name == focused then
-            contentWidth = math.max(240, math.min(1400, output.width / math.max(1, output.scale or 1) - 80) - 60)
-        end
+        if output.name == focused then navHeight = math.min(640, output.height - 190) end
     end
-    columns, columnWidth = view.layout(contentWidth)
-    if not collected then
-        refresh()
-    elseif presentationVersion == 0 or previousStyle ~= style or previousColumnWidth ~= columnWidth or previousIcons ~= iconStyle then
-        preparePresentation(false, previousStyle ~= style or previousIcons ~= iconStyle)
-        render()
-    elseif not viewReady or preparation or previousColumns ~= columns then
-        startBuild()
-        render()
-    else
-        -- Keep the completed tree: reopening requires neither I/O nor rebuilding.
-        render()
-    end
-    if fontPending then wake() end
+    refresh()
 end
 
-function onFrameTick()
-    if not opened then panel.setNeedsFrameTick(false); return end
-    local started = os.clock()
-    if fontPending then
-        local changed = not fonts.same(fontProfile, fontPending)
-        fontProfile, fontPending = fontPending, nil
-        if changed and collected then preparePresentation(false, true) end
+function onKey(chord, pressed, repeated)
+    if not pressed or repeated then return end
+    if chord == "ctrl+r" then refresh() end
+    if chord == "ctrl+f" then
+        inputKey = inputKey + 1
+        render()
     end
-    local runnable = false
-    local collecting = job ~= nil
-    if job then
-        -- Finite batches avoid a frame per tiny scanner step; keep I/O separate.
-        for _ = 1, 64 do
-            runnable = job:step()
-            if job.done or not runnable or os.clock() - started >= frameBudget then break end
-        end
-        if job.done then
-            local result = job
-            job, loading, collected = nil, false, true
-            diagnostics = result.diagnostics
-            if result.files > 0 then
-                bindings = result.bindings
-                preparePresentation(true)
-                if noctalia.state then
-                    noctalia.state.set("keycaps.source", {version = cacheVersion, path = noctalia.getConfig("config_path"),
-                        bindings = bindings, diagnostics = diagnostics})
-                end
-            else
-                message = "Could not read the main configuration. Check the path in plugin settings. Previous results retained."
-                startBuild()
-            end
-            if #diagnostics > 0 and message == "" then
-                message = tostring(#diagnostics) .. " source diagnostic(s); unsupported or unreadable imports may be omitted."
-            end
-        end
-    end
-    if not collecting then
-        -- os.clock() is monotonic elapsed time in Noctalia's Luau runtime.
-        -- Preparation and building share one slice, with a finite safety ceiling.
-        for _ = 1, iterationLimit do
-            if os.clock() - started >= frameBudget then break end
-            if preparation then
-                prepareOne()
-            elseif not build then
-                break
-            elseif build.phase == "commit" then
-                -- Leave headroom for native tree conversion; it cannot yield.
-                if os.clock() - started >= 0.001 then break end
-                nodes = view.cards(build.groups, columns, columnWidth)
-                renderedQuery, viewReady = query, true
-                count, headerCount, build = build.count, build.headers, nil
-                render()
-                break
-            elseif build.phase == "rows" then
-                local group = build.groups[build.groupIndex]
-                if not group then
-                    build.phase = "commit"
-                else
-                    local index = group.entries[build.rowIndex]
-                    if index then
-                        local entry = prepared[index]
-                        -- One row per binding, not one cache per query/alignment.
-                        if not entry.row or entry.rowWidth ~= group.keyWidth then
-                            entry.row = view.binding(bindings[index], index, style, columnWidth,
-                                iconStyle, fontProfile, group.keyWidth, entry.shortcut, entry.description)
-                            entry.rowWidth = group.keyWidth
-                        end
-                        group.rows[#group.rows + 1] = entry.row
-                        build.rowIndex = build.rowIndex + 1
-                    else
-                        group.entries = nil
-                        build.groupIndex, build.rowIndex = build.groupIndex + 1, 1
-                    end
-                end
-            else
-                local index = build.index
-                local binding = bindings[index]
-                if not binding then
-                    build.phase, build.groupIndex, build.rowIndex = "rows", 1, 1
-                else
-                    build.index = index + 1
-                    local entry = prepared[index]
-                    if icons.matchesPrepared(entry.search, build.query) then
-                        local group = build.groups[#build.groups]
-                        if not group or binding.header ~= group.header or binding.file ~= group.file then
-                            group = {header = binding.header, file = binding.file, rows = {}, entries = {}, keyWidth = 0}
-                            build.groups[#build.groups + 1] = group
-                            if binding.header then build.headers = build.headers + 1 end
-                        end
-                        group.keyWidth = math.max(group.keyWidth, entry.width)
-                        group.entries[#group.entries + 1] = index
-                        build.count = build.count + 1
-                    end
-                end
-            end
-        end
-    end
-    panel.setNeedsFrameTick(runnable or build ~= nil or preparation ~= nil)
 end
 
-function searchChanged(value)
-    if not opened then return end
-    query = value
-    local normalized = string.lower(value)
-    if normalized == normalizedQuery then
-        if normalized == string.lower(renderedQuery) then renderedQuery = value end
-        return
-    end
-    normalizedQuery = normalized
-    startBuild()
-end
-function openPreferences() noctalia.openSettings() end
 function onClose()
-    opened = false
-    if job then job:cancel() end
-    job, build, loading = nil, nil, false
-    query = renderedQuery
-    normalizedQuery = string.lower(query)
     panel.setNeedsFrameTick(false)
+    request, loading = request + 1, false
 end

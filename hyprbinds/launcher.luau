@@ -6,8 +6,8 @@ function onQuery(text)
     local score = text == "" and 0 or noctalia.fuzzyScore(text, searchText)
     local results = {}
     if score then
-        results[1] = {id = "open", title = "Open Hyprland Keybindings",
-            subtitle = "Browse and search your shortcut cheatsheet", glyph = "keyboard", score = score}
+        results[1] = {id = "open", title = noctalia.tr("title"),
+            subtitle = noctalia.tr("launcher"), glyph = "keyboard", score = score}
     end
     launcher.setResults(text, results)
 end
