@@ -11,8 +11,6 @@
     "terminal_cmd_description": "Empty uses Noctalia terminal detection. Trusted shell prefix, e.g. xdg-terminal-exec --title=\"System Update\" or kitty -e. The plugin appends sh -c and the safely quoted supervised update; include any terminal command separator yourself.",
     "config": "Topgrade configuration",
     "config_description": "Empty uses Topgrade's own configuration lookup. Used by discovery and appended to the update command as a safely quoted --config argument.",
-    "tack_repo": "NixOS Tack repository",
-    "tack_repo_description": "Optional trusted checkout path. Counts outdated input pins with nix develop -c tack look (Tack 2); requires a default dev shell providing Tack. Configure Topgrade to update the same repository. Checks never update pins or rebuild NixOS.",
     "auto": "Automatic check interval (hours)",
     "auto_description": "Check after startup and every 6 hours by default. Set 0 to disable automatic checks.",
     "notify_on_updates": "Notify when updates are found",

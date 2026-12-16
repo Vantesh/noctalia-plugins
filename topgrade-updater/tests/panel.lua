@@ -60,29 +60,33 @@ local function text(value) return find(function(p) return p.text == value end) e
 watcher(state)
 assert(not tree, "state updates must not render a closed panel")
 onOpen()
-assert(not text("Topgrade") and not text("OK"), "installed Topgrade status belongs only in the tooltip")
+assert(text("At least 3 updates available") and text("linux"), "show known packages immediately with a partial total")
 topgradeAvailable = false
 onOpen()
-assert(text("Topgrade") and text("Not found") and text("Not found").color == "error" and not text("OK"),
+assert(text("Topgrade is not installed").color == "error",
     "missing Topgrade must remain visible in the panel")
 topgradeAvailable = true
 onOpen()
-assert(not text("Topgrade") and not text("Not found"), "restored Topgrade must remove the panel warning")
+assert(not text("Topgrade is not installed"), "restored Topgrade must remove the panel warning")
 
 state.downloadBytes = 372.5 * 1024^2
 watcher(state)
-assert(text("≈ 372.5 MiB to download"), "render deterministic repository estimate")
+assert(text("≈ 372.5 MiB") and text("Pacman download"), "label the scope of the download estimate")
+assert(find(function(p) return p.placeholder == "Search packages" end), "short lists also have search")
+filterPackages("missing")
+assert(text("No matching packages"))
+find(function(p) return p.tooltip == "Clear search" end).onClick()
+assert(text("linux") and text("≈ 372.5 MiB"), "search does not change the download total")
 
 showDownloadSize = false
 watcher(state)
-assert(not text("≈ 372.5 MiB to download"), "setting hides estimate")
+assert(not text("≈ 372.5 MiB"), "setting hides estimate")
 showDownloadSize, state.downloadBytes = true, nil
 watcher(state)
-assert(not find(function(p) return p.key == "download-size" end), "unavailable metadata has no zero placeholder")
+assert(not find(function(p) return p.name == "download" end), "unavailable metadata has no zero placeholder")
 
-find(function(p) return p.key == "source-pacman" end).onClick()
-assert(text("linux") and text("1") and text("2"), "source expansion must still expose package versions")
-assert(not text("Up to date: AUR (yay)"), "real planner warnings must suppress clean-source claims")
+assert(text("linux") and text("1") and text("2"), "expose package versions")
+assert(not text("AUR (yay) up to date"), "real planner warnings must suppress clean-source claims")
 local warning = find(function(p) return p.key == "unknown-summary" end)
 assert(warning, "unknown status must remain visible while details are collapsed")
 warning.onClick()
@@ -104,17 +108,32 @@ assert(not find(function(p) return p.tooltip == "Close" end).visible and text("D
     "close honors the shell preference without removing Dismiss")
 find(function(p) return p.tooltip == "Check for updates" end).onClick()
 assert(request.action == "check", "refresh must request a check")
-assert(text("Update").enabled, "positive displayed counts must enable update when idle")
-text("Update").onClick()
+assert(text("Run Topgrade").enabled, "positive displayed counts must enable update when idle")
+text("Run Topgrade").onClick()
 assert(request.action == "update" and request.nonce == 3, "update must use the existing request protocol")
 assert(closed == 3, "update must close the panel to release focus to the terminal")
 state.unknown, state.complete = {}, true
 watcher(state)
-assert(text("Up to date: AUR (yay)"), "verified zero sources still have clean labels")
+assert(not text("AUR  0").enabled, "empty sources are visible but disabled")
+local aur = state.counts[2]
+for i = 1, 200 do aur.items[i] = { name = "pkg." .. i, from = "1", to = "2" } end
+aur.n, state.total = 201, 204
+watcher(state)
+assert(text("pkg.200") and text("linux") and text("List limited to 200 packages per source"))
+text("Pacman  3").onClick()
+assert(text("linux") and not text("pkg.1") and text("Pacman  3").selected)
+filterPackages("PKG.19")
+assert(text("No matching packages"))
+text("AUR  201").onClick()
+assert(text("pkg.19") and not text("pkg.2") and not text("linux"))
+filterPackages("")
+assert(text("pkg.2") and not text("linux"))
+text("All  204").onClick()
+assert(text("linux") and text("pkg.2") and text("Dismiss"), "All restores both sources")
 state.updateBlocked = "Topgrade is already running. Waiting for its lock to clear automatically."
 watcher(state)
-assert(not text("Update").enabled, "an interlock disables update even with positive counts")
-text("Update").onClick()
+assert(not text("Run Topgrade").enabled, "an interlock disables update even with positive counts")
+text("Run Topgrade").onClick()
 assert(writes == 3 and closed == 3, "blocked callbacks cannot launch or close")
 assert(text("Updates blocked: " .. state.updateBlocked),
     "panel must show the actionable automatic recovery warning without extra recovery instructions")
@@ -127,19 +146,19 @@ for _, phase in ipairs({ "checking", "running" }) do
     state.phase = phase
     watcher(state)
 
-    assert(not text("Update").enabled, "update must be disabled while busy")
-    text("Update").onClick()
+    assert(not text("Run Topgrade").enabled, "update must be disabled while busy")
+    text("Run Topgrade").onClick()
     assert(writes == 3 and closed == 3, "busy update callbacks must not launch or close")
     assert(not find(function(p) return p.tooltip == "Check for updates" end).enabled, "refresh must be disabled while busy")
-    assert(not text("Up to date: AUR (yay)"), "old zero results must not be advertised while busy")
+    assert(not text("linux"), "old results must not be advertised while busy")
 end
 state.total, state.counts, state.unknown = 0, {}, {}
 for _, phase in ipairs({ "idle", "clean", "unknown", "error", "checking", "running" }) do
     state.phase = phase
     watcher(state)
-    assert(not text("Update").enabled, "zero displayed count must disable update in every phase")
+    assert(not text("Run Topgrade").enabled, "zero displayed count must disable update in every phase")
 
-    text("Update").onClick()
+    text("Run Topgrade").onClick()
     assert(writes == 3 and closed == 3, "zero-count callbacks must not launch or close")
 end
 state.phase, state.updateError = "checking", "Topgrade failed or was interrupted (exit 129)"
@@ -147,7 +166,7 @@ watcher(state)
 assert(text(state.updateError), "update failure may be shown during refresh")
 state.phase, state.updateError, state.complete = "clean", nil, true
 watcher(state)
-assert(text("No configured update sources"), "fresh clean state replaces transient update failure")
+assert(text("No Pacman or AUR sources"), "fresh clean state replaces transient update failure")
 state.phase, state.error = "error", "Topgrade discovery failed: offline"
 watcher(state)
 assert(text(state.error), "genuine discovery errors must remain visible")

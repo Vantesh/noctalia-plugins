@@ -1,6 +1,6 @@
 --!nonstrict
 -- Discovery follows community-plugins/topgrade-wrapper by nightwatch75 (MIT).
-local M = {}
+local M = { LIST_LIMIT = 200 }
 
 function M.quote(value)
     return "'" .. value:gsub("'", "'\\''") .. "'"
@@ -13,6 +13,23 @@ function M.hidden(state, enabled)
     if enabled == nil then enabled = true end
     local total = state.total or 0
     return enabled == true and total <= 0
+end
+
+function M.status(s)
+    if s.phase == "checking" then return s.step or "Checking for updates…" end
+    if s.phase == "running" then return "Updating in terminal…" end
+    if s.phase == "error" then return "Check failed" end
+    if (s.total or 0) > 0 then
+        local prefix = s.complete and "" or "At least "
+        return prefix .. s.total .. (s.total == 1 and " update available" or " updates available")
+    end
+    if s.phase == "idle" then return "Not checked yet" end
+    if not s.complete or #(s.unknown or {}) > 0 then return "Check incomplete" end
+    return #(s.counts or {}) == 0 and "No Pacman or AUR sources" or "Packages up to date"
+end
+
+function M.sourceName(key)
+    return key == "pacman" and "Pacman" or key
 end
 
 function M.discover(text)
@@ -38,7 +55,7 @@ function M.discover(text)
             end
         end
     end
-    -- Empty or truncated output is not proof that discovery is complete.
+    -- Empty or truncated output is not proof that the Arch scope is clean.
     return steps, summary and #steps > 0 and not malformed
 end
 
@@ -48,31 +65,6 @@ M.counters = {
     { key = "AUR (yay)", patterns = { "yay.-%-Sy+u" }, argv = { "yay", "-Qua" } },
     { key = "AUR (paru)", patterns = { "paru.-%-Sy+u" }, argv = { "paru", "-Qua" } },
 }
-
-function M.tackCounter(repo)
-    return { key = "Tack pins", argv = { "sh", "-c", "cd " .. M.quote(repo) .. " && nix develop --quiet --no-warn-dirty -c tack look" } }
-end
-
--- Tack 2's non-TTY output includes unchanged pins and group headings.
--- shortcut: parse the plain CLI report, switch to structured output if Tack adds it.
-local function parseTack(text)
-    local items, seen = {}, {}
-    for line in text:gmatch("[^\r\n]+") do
-        if line:match("%S") and not line:match("^# ") then
-            local name, status = line:match("^([%w_.%-]+): (.+)$")
-            if not name or seen[name] then return nil, "unrecognized Tack output: " .. line end
-            seen[name] = true
-            if status ~= "unchanged" and status ~= "local path" then
-                if status:match("^FAILED:") or status:match("^DRIFT:") then return nil, line end
-                local from, to = status:match("^(.-) %-> (.+)$")
-                if not from or from == "" then return nil, "unchecked Tack pin: " .. line end
-                table.insert(items, { name = name, from = from, to = to })
-            end
-        end
-    end
-    if next(seen) == nil then return nil, "empty Tack report; coverage is unknown" end
-    return items
-end
 
 local function archCommand(command)
     -- Manager names in arguments (e.g. an npm package or notification) do not
@@ -154,7 +146,6 @@ function M.parse(counter, result)
     if not codes[result.exitCode] then return nil, "query failed (exit " .. tostring(result.exitCode) .. "): " .. (result.stderr or "") end
     -- Warnings can indicate partial results; never classify them as clean.
     if (result.stderr or ""):match("%S") then return nil, result.stderr end
-    if counter.key == "Tack pins" then return parseTack(result.stdout or "") end
     local items = {}
     for line in (result.stdout or ""):gmatch("[^\r\n]+") do
         local row = line
