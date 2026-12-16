@@ -1,11 +1,11 @@
 # Noctalia Plugins
 
-Personal plugins for [Noctalia Shell](https://noctalia.dev), requiring plugin API 56
-(Noctalia v5.6.0 or newer).
+Personal plugins for [Noctalia Shell](https://noctalia.dev). Hyprbinds requires
+Noctalia v5.8.0 (API 61); the other plugins require v5.6.0 (API 56).
 
 | Plugin           | Purpose |
 | ---------------- | ------- |
-| Hyprbinds        | Read-only Hyprland Lua keybindings cheatsheet |
+| Hyprbinds        | Search active Hyprland shortcuts |
 | Topgrade Updater | Pacman/AUR or NixOS Tack pin counts and on-demand updates |
 | AULA F75         | Guarded wired keyboard lighting controls |
 
@@ -67,7 +67,7 @@ lua aula-f75/tests/ui.lua
 ```
 
 ```sh
-(cd hyprbinds && lua tests/parser-fresh.lua && lua tests/fonts.lua && lua tests/ui.lua)
+(cd hyprbinds && lua tests/binds.lua && lua tests/ui.lua)
 ```
 
 ```sh
